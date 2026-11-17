@@ -12,3 +12,7 @@ crates/multiverse-wasm/pkg-*
 # demo keys and local deployments
 deployments/keys
 deployments/localnet.json
+
+# the view engine, built by scripts/build-wasm.sh (pnpm build:wasm)
+ui/src/wasm/
+ui/public/wasm/

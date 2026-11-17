@@ -11,6 +11,7 @@
     "localnet": "bash localnet.sh",
     "provision": "tsx deploy.ts",
     "seed": "tsx seed-demo.ts",
+    "seed-loans": "tsx seed-loans.ts",
     "keeper": "tsx keeper.ts",
     "resolver": "tsx resolver.ts"
   },

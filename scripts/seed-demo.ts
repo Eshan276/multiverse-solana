@@ -41,6 +41,7 @@ import {
   type WorldSeed,
 } from "./lib/demo.ts";
 import { Views } from "./lib/engine.ts";
+import { seedLoans } from "./lib/loans.ts";
 import {
   airdrop,
   chainNowSec,
@@ -52,6 +53,7 @@ import {
   persona,
   readDeployments,
   send,
+  waitForChainTime,
   writeDeployments,
 } from "./lib/env.ts";
 import type { DemoRecord, ScenarioViewJson } from "./lib/types.ts";
@@ -184,6 +186,7 @@ async function main(): Promise<void> {
 
   console.log("world pools");
   await seedWorlds(mv, owner, m2x2, SEED_2X2);
+  const poolsAt = await chainNowSec();
   await seedWorlds(mv, owner, mBin, SEED_BINARY);
 
   console.log("odds pools");
@@ -269,7 +272,21 @@ async function main(): Promise<void> {
     ravi_order: raviOrder,
   };
   await send(mv, [await mv.setDemoRecord(o, record)], [owner], "demo record");
-  writeDeployments({ ...d, personas: { ...d.personas, alice: alice.publicKey.toBase58(), bob: bob.publicKey.toBase58(), ravi: ravi.publicKey.toBase58() } });
+  const carl = persona("carl");
+  writeDeployments({
+    ...d,
+    personas: { ...d.personas, alice: alice.publicKey.toBase58(), bob: bob.publicKey.toBase58(), ravi: ravi.publicKey.toBase58(), carl: carl.publicKey.toBase58() },
+  });
+
+  // the guide's two loans, once the pool averages are old enough to lend on
+  const minAge = opts["min-age"] ? Number(opts["min-age"]) : null;
+  if (minAge !== null && minAge <= 300) {
+    console.log("demo loans");
+    await waitForChainTime(poolsAt + minAge + 2, "the pool averages to age");
+    for (const line of await seedLoans(mv, views, owner, m2x2, alice, carl)) console.log(`  ${line}`);
+  } else {
+    console.log("demo loans: run pnpm -C scripts seed-loans once the pools are older than the market's min_age_sec");
+  }
 
   await views.refresh();
   report(views, record, poolPda(spotId));
