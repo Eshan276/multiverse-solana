@@ -1,0 +1,25 @@
+[package]
+name = "multiverse-math"
+version = "0.1.0"
+description = "Integer maths for Origami Verse on Solana: fixed point, share and order maths, TickMath, constant-product pools, dynamic fees, TWAP, odds and worst-world risk"
+edition.workspace = true
+license = "MIT"
+publish = false
+
+[lib]
+name = "multiverse_math"
+
+[features]
+default = []
+# Serialize/Deserialize for the stored types; big integers are written as decimal strings.
+serde = ["dep:serde"]
+
+[dependencies]
+borsh = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive"], optional = true }
+uint = { version = "0.10", default-features = false }
+
+
+[dev-dependencies]
+proptest = "1.11"
+serde_json = "1"

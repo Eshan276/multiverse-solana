@@ -1,0 +1,40 @@
+[package]
+name = "multiverse"
+version = "2.0.0"
+description = "Origami Verse on Solana: conditional verse tokens, event oracle, pools, order book, money markets and the Root LP in one program"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "multiverse"
+
+[features]
+# The program installs its own 256 KiB bump allocator (see `heap.rs`): every transaction requests that heap frame.
+default = ["custom-heap"]
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+anchor-lang = { version = "1.2.0", features = ["init-if-needed"] }
+anchor-spl = { version = "1.2.0", default-features = false, features = ["token", "token_2022", "associated_token"] }
+multiverse-math = { path = "../../crates/multiverse-math" }
+solana-program-entrypoint = "3.1.1"
+
+[dev-dependencies]
+litesvm = "0.17.0"
+litesvm-token = "0.17.0"
+solana-message = "4.2.4"
+solana-transaction = "4.1.5"
+solana-signer = "3.0.1"
+solana-keypair = "3.1.2"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
