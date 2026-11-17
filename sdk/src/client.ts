@@ -3,6 +3,7 @@
 // `deposit` + call, and one that pays out is call + `withdraw`, in the same transaction.
 
 import { BN, Program, type Provider } from "@anchor-lang/core";
+import { Buffer } from "buffer";
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
