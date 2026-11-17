@@ -263,6 +263,7 @@ impl<'a> View<'a> {
             "outcome": e.outcome,
             "finalizable_at_sec": oracle::finalizable_at(self.config, e),
             "proposed_by": Self::proposed_by(e),
+            "market_ids": e.market_ids,
         })
     }
 
@@ -1348,6 +1349,102 @@ impl<'a> View<'a> {
         }))
     }
 
+    /// What `liquidate` would do now: NEAR's quote, with errors in `error` rather than thrown.
+    pub fn liquidation_quote(&self, a: &Args) -> Out {
+        let sid = a.u64("scenario_id")?;
+        let acc = a.account("account_id")?;
+        let tier = a.tier()?;
+        let repay = match a.0.get("repay_amount") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(t)) if t == "max" => None,
+            _ => Some(a.u128("repay_amount")?),
+        };
+        let receive = match a.opt_str("receive") {
+            Some("cash") => lending::Receive::Cash,
+            _ => lending::Receive::Tokens,
+        };
+        let mut q = json!({
+            "error": null, "liquidation": "none", "debt": "0", "health_factor": null, "cap": "0",
+            "full_seize_repay": "0", "repay": "0", "target": "0", "seize_all": false, "written_off": "0",
+            "price_factor": s(WAD), "pieces": [], "cash": null,
+        });
+        if repay == Some(0) {
+            q["error"] = json!("ZeroAmount");
+            return Ok(q);
+        }
+        if !self.snap.markets.contains_key(&sid) {
+            q["error"] = json!(format!("UnknownScenario({sid})"));
+            return Ok(q);
+        }
+        let ctx = self.ctx(sid)?;
+        let m = &ctx.market;
+        let loan = self
+            .snap
+            .loans
+            .get(&(sid, tier.code(), acc))
+            .cloned()
+            .unwrap_or_else(|| Self::empty_loan(acc, sid, tier));
+        let x = lending::assess(self.config, m, tier, &loan, &ctx.snap, self.now).map_err(|e| e.message())?;
+        q["liquidation"] = json!(x.status.name());
+        q["debt"] = s(x.debt);
+        q["health_factor"] = so(x.liq_health.hf);
+        q["cap"] = s(x.cap);
+        q["full_seize_repay"] = s(x.fsr);
+        q["price_factor"] = s(ctx.snap.prices(prices::PriceMode::Liquidate).factor);
+        q["pieces"] = Value::Array(
+            loan.pieces
+                .iter()
+                .map(|p| json!({ "piece": p.key.piece_id(sid), "held": s(p.amount), "seized": "0" }))
+                .collect(),
+        );
+        if let Err(e) = lending::liquidation_gate(self.config, receive, self.now) {
+            q["error"] = json!(e.message());
+            return Ok(q);
+        }
+        if m.halted() {
+            q["error"] = json!(format!("ScenarioHalted({sid})"));
+            return Ok(q);
+        }
+        let t = &m.tiers[tier.index()];
+        let plan = match lending::plan_liquidation(m, tier, &self.config.lending, &loan, repay, u128::MAX, &t.market, &t.state, &ctx.snap) {
+            Ok(p) => p,
+            Err(e) => {
+                q["error"] = json!(e.message());
+                return Ok(q);
+            }
+        };
+        q["repay"] = s(plan.repay);
+        q["target"] = s(plan.target);
+        q["seize_all"] = json!(plan.seize_all);
+        q["written_off"] = s(plan.written_off);
+        for (piece, seized) in q["pieces"].as_array_mut().into_iter().flatten().zip(&plan.seized) {
+            piece["seized"] = s(*seized);
+        }
+        if receive == lending::Receive::Cash {
+            let keys: Vec<CollateralKey> = plan.pieces.iter().map(|p| p.key).collect();
+            match lending::quote_cash_out(self.config, m, &ctx.pools, &keys, &plan.seized, self.now) {
+                Ok((out, unpriced)) => {
+                    if let Some(w) = unpriced {
+                        q["error"] = json!(format!("CashOutUnpricesWorld({w})"));
+                    }
+                    q["cash"] = json!({
+                        "sold": sv(&out.sold),
+                        "received": sv(&out.received),
+                        "merged": s(out.merged),
+                        "real_usdc": s(out.real_usdc),
+                        "redeemed": s(out.redeemed),
+                        "cash": s(out.cash),
+                        "left_usdc": sv(&out.left_usdc),
+                        "dead": out.dead,
+                        "guard_ok": out.guard_ok,
+                    });
+                }
+                Err(e) => q["error"] = json!(e.message()),
+            }
+        }
+        Ok(q)
+    }
+
     pub fn debt_of(&self, a: &Args) -> Out {
         let sid = a.u64("scenario_id")?;
         let acc = a.account("account_id")?;
@@ -1396,10 +1493,12 @@ impl<'a> View<'a> {
         Ok(Value::Array(tokens))
     }
 
-    /// The user record stands in for NEP-145 registration.
+    /// The user record stands in for NEP-145 registration. Rent is paid per account on Solana, so a registered
+    /// account never needs a storage top-up: the balance reads as ample (1e24, NEAR's one token).
     pub fn storage_balance_of(&self, a: &Args) -> Out {
         let acc = a.account("account_id")?;
-        Ok(if self.snap.users.contains_key(&acc) { json!({ "total": "0", "available": "0" }) } else { Value::Null })
+        const AMPLE: &str = "1000000000000000000000000";
+        Ok(if self.snap.users.contains_key(&acc) { json!({ "total": AMPLE, "available": AMPLE }) } else { Value::Null })
     }
 
     pub fn get_scenario(&self, a: &Args) -> Out {
@@ -1486,6 +1585,7 @@ pub fn call(snap: &Snapshot, method: &str, args: &Map<String, Value>) -> Out {
         "market_params" => v.market_params(),
         "borrowers" => v.borrowers(&a),
         "debt_of" => v.debt_of(&a),
+        "liquidation_quote" => v.liquidation_quote(&a),
         "real_balance_of" => v.real_balance_of(&a),
         "mt_batch_balance_of" => v.mt_batch_balance_of(&a),
         "mt_tokens_for_owner" => v.mt_tokens_for_owner(&a),

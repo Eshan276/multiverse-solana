@@ -353,6 +353,13 @@ fn balances_orders_and_lending() {
     let healthy = view(&e, "borrowers", json!({ "scenario_id": w.market, "max_health_factor": common::WAD.to_string() }));
     assert_eq!(healthy["rows"], json!([]));
 
+    // A healthy loan: the quote says why nothing can be seized, with the debt and the posted piece.
+    let q = view(&e, "liquidation_quote", json!({ "scenario_id": w.market, "account_id": bob_id, "repay_amount": "max" }));
+    assert!(q["error"].as_str().unwrap().starts_with("NotLiquidatable"), "{q}");
+    assert_eq!(big(&q["debt"]), 300 * USDC);
+    assert_eq!(q["pieces"][0]["piece"], "sol");
+    assert_eq!(view(&e, "get_event", json!({ "event_id": 1 }))["market_ids"], json!([w.market]));
+
     let pc = view(&e, "price_check", json!({ "scenario_id": w.market }));
     assert_eq!(pc["borrow_block"], Value::Null);
     assert_eq!(pc["reference"], Value::Null);
