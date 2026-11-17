@@ -354,7 +354,7 @@ export const proposeEvent = (contractId: string, e: NewEventArgs, deposit: bigin
     GAS_MAX,
   );
 
-/** T29: 300 Tgas, because a pledge that reaches the goal schedules the opening (it needs 215 Tgas left). */
+/** T29: a pledge from the wallet (deposit + pledge). Reaching the goal does not open the market: `openMarket` does. */
 export const pledge = (tokenId: string, contractId: string, tokens: bigint, proposalId: number): Tx =>
   ftTransferCall(tokenId, contractId, tokens, { action: "pledge", proposal_id: proposalId }, GAS_MAX);
 

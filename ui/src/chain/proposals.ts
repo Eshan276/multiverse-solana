@@ -82,7 +82,7 @@ export function proposalStage(p: Pick<Proposal, "status" | "blocker" | "voidReas
 
 // ---- pledge progress (7.5) ----
 
-/** The auto-open trigger's own value: USDC plus SOL at the proposal's SOL price hint. */
+/** A pledge mix's value: USDC plus SOL at the proposal's SOL price hint. */
 export const pledgeValue = (usdc: bigint, sol: bigint, sHint: bigint): bigint => usdc + (sol * sHint) / WAD;
 
 /** Progress in bps as a percentage with one decimal, unclamped ("69.3%", "121%"). */

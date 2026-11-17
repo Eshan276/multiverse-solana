@@ -310,7 +310,11 @@ When every event of a market is final, one world is left: its tokens **redeem** 
 
 ## Proposals and pledges
 
-On NEAR, anyone could propose a market and pledges toward its goal opened it by themselves. That catalogue is not part of the Solana program yet: here the owner creates events and markets (`create_event`, `create_market`, then the pools), as `pnpm -C scripts seed` does. The **Propose** and **Proposals** screens stay empty until it lands.
+Anyone can propose a market: a **combination** of one to three events that already trade, or a **new event** with its own question, rule and source. A proposal attaches a bond plus a storage reserve. A new event waits for the owner’s review first; a combination collects pledges straight away.
+
+People **pledge** SOL or USDC toward the goal, and can take a pledge back until the market opens. Once the pledges reach the goal and the opening checks pass, **anyone** can press **Open the market**: it creates the market and its pools over a few transactions, and the reserve pays their rent. Pledges become the first liquidity, as **seed shares** that unlock after the lock period; the part the pools could not use is yours to claim back at once.
+
+A proposal that expires, is cancelled or rejected refunds every pledge in full. The bond comes back unless the proposer cancels, or the proposal ends with less than a tenth of its goal pledged.
 
 <a id="keeper"></a>
 
@@ -420,7 +424,9 @@ Any Wallet Standard wallet: **Phantom**, **Solflare**, **Backpack** and others. 
 
 ### New markets
 
-1. The owner creates events and markets with the scripts (`pnpm -C scripts seed` shows how). Proposals by anyone are not on Solana yet.
+1. Open [Propose](http://localhost:5173/propose/), choose **Combine events** or **A new event**, and step through to **Propose** (it attaches the bond and reserve).
+2. On the proposal’s page, pledge SOL or USDC. When the goal is reached, anyone presses **Open the market** and approves each transaction.
+3. After the lock, **Withdraw seed shares** on the same page; **Claim the unused part** any time after it opens.
 
 ### Resolve, finalize, redeem
 
@@ -574,7 +580,7 @@ Yes. Read [/docs.md](http://localhost:5173/docs.md), then use the SDK and the vi
 
 - **Localnet and devnet only, test tokens, not audited.** Nothing here is real money.
 - **At most three events per market.** Each event doubles the worlds and the pools that need liquidity.
-- **New markets need the owner.** Proposals and pledges are not on Solana yet.
+- **Opening is a button, not automatic.** A proposal that reaches its goal waits until someone presses **Open the market**. A full board refuses new proposals instead of replacing the weakest one.
 - **Prices lag up to 30 minutes.** Loans use 30-minute averages, so in a fast crash the program reacts late, and someone with enough money could hold one world’s price down for that window.
 - **The outside price needs the keeper or Pyth.** On a market that checks it, a stale SOL/USD price pauses new borrowing until someone refreshes it.
 - **Joint odds start out independent.** A new combination opens as if its events do not affect each other; only trading corrects that.

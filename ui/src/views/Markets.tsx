@@ -96,7 +96,7 @@ export default function Markets() {
 
       <Pledging />
 
-      <p className="pc__note desk__foot">Live on Solana {ENV.network} with test tokens. New markets are opened by the owner for now.</p>
+      <p className="pc__note desk__foot">Live on Solana {ENV.network} with test tokens. Anyone can propose a new market.</p>
     </div>
   )
 }

@@ -298,10 +298,12 @@ export function docsSections(ids: DocIds): DocSection[] {
     },
     {
       id: 'proposals',
-      toc: 'Proposals (NEAR only)',
+      toc: 'Proposals',
       title: 'Proposals and pledges',
       blocks: [
-        p('On NEAR, anyone could propose a market and pledges toward its goal opened it by themselves. That catalogue is not part of the Solana program yet: here the owner creates events and markets (`create_event`, `create_market`, then the pools), as `pnpm -C scripts seed` does. The **Propose** and **Proposals** screens stay empty until it lands.'),
+        p('Anyone can propose a market: a **combination** of one to three events that already trade, or a **new event** with its own question, rule and source. A proposal attaches a bond plus a storage reserve. A new event waits for the owner’s review first; a combination collects pledges straight away.'),
+        p('People **pledge** SOL or USDC toward the goal, and can take a pledge back until the market opens. Once the pledges reach the goal and the opening checks pass, **anyone** can press **Open the market**: it creates the market and its pools over a few transactions, and the reserve pays their rent. Pledges become the first liquidity, as **seed shares** that unlock after the lock period; the part the pools could not use is yours to claim back at once.'),
+        p('A proposal that expires, is cancelled or rejected refunds every pledge in full. The bond comes back unless the proposer cancels, or the proposal ends with less than a tenth of its goal pledged.'),
       ],
     },
     {
@@ -376,7 +378,7 @@ export function docsSections(ids: DocIds): DocSection[] {
         h3('Liquidate'),
         ol('Open [At-risk loans](/liquidate/) and set the health to show.', 'Press **Liquidate** on a loan below 1 and choose **Max** or **An amount**, and **Cash (USDC)** or **World tokens**.', 'Press **Liquidate for cash** or **Liquidate for tokens** and approve.'),
         h3('New markets'),
-        ol('The owner creates events and markets with the scripts (`pnpm -C scripts seed` shows how). Proposals by anyone are not on Solana yet.'),
+        ol('Open [Propose](/propose/), choose **Combine events** or **A new event**, and step through to **Propose** (it attaches the bond and reserve).', 'On the proposal’s page, pledge SOL or USDC. When the goal is reached, anyone presses **Open the market** and approves each transaction.', 'After the lock, **Withdraw seed shares** on the same page; **Claim the unused part** any time after it opens.'),
         h3('Resolve, finalize, redeem'),
         ol('Open [Resolve](/resolve/) and pick a market. Each event shows where it stands: Open, Proposed, Dispute window, Final.', 'The reporter proposes answers (`pnpm -C scripts resolver`). After the dispute window, press **Finalize**.', 'Once an answer is final, press **Redeem** to turn tokens that are now certain to pay into real tokens, and close any loan with **Close … and redeem**.'),
         h3('Your positions'),
@@ -513,7 +515,7 @@ export function docsSections(ids: DocIds): DocSection[] {
         ul(
           '**Localnet and devnet only, test tokens, not audited.** Nothing here is real money.',
           '**At most three events per market.** Each event doubles the worlds and the pools that need liquidity.',
-          '**New markets need the owner.** Proposals and pledges are not on Solana yet.',
+          '**Opening is a button, not automatic.** A proposal that reaches its goal waits until someone presses **Open the market**. A full board refuses new proposals instead of replacing the weakest one.',
           '**Prices lag up to 30 minutes.** Loans use 30-minute averages, so in a fast crash the program reacts late, and someone with enough money could hold one world’s price down for that window.',
           '**The outside price needs the keeper or Pyth.** On a market that checks it, a stale SOL/USD price pauses new borrowing until someone refreshes it.',
           '**Joint odds start out independent.** A new combination opens as if its events do not affect each other; only trading corrects that.',

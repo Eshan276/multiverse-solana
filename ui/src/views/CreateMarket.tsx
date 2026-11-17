@@ -193,7 +193,7 @@ export default function CreateMarket() {
     <div className="page tr desk gv">
       <header className="tr__pair">
         <div className="tr__id">
-          <p className="mk__crumb"><span className="mk__tag">Pledge-funded markets</span>Anyone can propose; the contract opens it once pledges reach the goal</p>
+          <p className="mk__crumb"><span className="mk__tag">Pledge-funded markets</span>Anyone can propose; once pledges reach the goal, anyone can open it</p>
           <h1 className="mk__title">Propose a market</h1>
           <p className="tr__means">Ask a new yes/no question with a rule and a public data source, or combine events that already trade. People pledge USDC or SOL; at the goal the market opens with that money already inside.</p>
         </div>

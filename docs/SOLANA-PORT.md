@@ -53,7 +53,17 @@ most 18 decimals, so `to_internal` is an exact multiplication and `to_raw` floor
   settles them (`owed_orders`) at the start of the maker's next transaction in that market. Escrow and fill maths are unchanged.
 - **Halting.** `report_outcome`, `dispute` and `finalize` take the event's markets as remaining accounts and keep
   `Market.halted_events` in step, so trades never need the event accounts.
-- **Not ported: the proposal catalogue** (proposals, pledges, opening by goal). The owner creates events and markets.
+- **Proposals open by crank.** A NEAR pledge that reached the goal scheduled the opening itself. Here anyone opens a
+  ready proposal: `open_market_proposal` (or `open_event_proposal`, which also creates the event) creates the market,
+  books the pledges into it and plans the pools; `open_pools` then creates one pool per call, and the last call lists
+  the market and returns the proposer's bond and unused reserve. The app sends these as a few transactions in order.
+  Each step's rent is paid back from the proposal's reserve, so opening costs the opener only fees.
+- **Proposal state.** `Proposal` `["proposal", id]` holds its bond and reserve as lamports; `Pledge`
+  `["pledge", id, owner]`; and an index PDA per event set (`["set", ids]`) or question (`["question", sha256]`) keeps
+  one live proposal per market. Status changes lazily: `settle_proposal` (anyone) applies an expiry or a void and
+  frees the index; the app settles ended proposals that block an action at the start of its transaction.
+- **Not ported from the catalogue:** eviction and slot outranking (a full board refuses with `TooManyProposals`) and
+  the storage fund. Forfeited bonds stay in the config account.
 - **Big transactions.** A market can name an address lookup table (`set_lookup_table`); the app sends legacy
   transactions and, when account setup and the action do not fit together, sends the setup first.
 

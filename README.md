@@ -45,7 +45,11 @@ In the app, connect a wallet (on localnet the list offers a **Burner Wallet**), 
 
 On localnet the seed lets the world pools price loans after a minute (`--min-age 60`) instead of the default half
 hour, so it opens the guide's two demo loans right away. Elsewhere, run `pnpm -C scripts seed-loans` once the pools
-are old enough.
+are old enough. With `--min-age` the seed also shortens the TWAP window to two minutes, so the anchor market prices
+proposals soon after seeding. The Fed event (`/propose/?kind=market&events=2`) has no market of its own and is the
+quickest one to propose. Restart `pnpm -C ui dev` after provisioning: the app reads the mint ids when it starts.
+
+The localnet Burner Wallet keeps its key in the browser's local storage, so a reload keeps the same funded wallet.
 
 Other scripts:
 
@@ -85,8 +89,10 @@ into the WASM engine and asks it the same view methods the NEAR contract answere
 
 ## Not ported
 
-- **Proposals and pledges.** On NEAR, anyone could propose a market and the pledges that reached its goal opened it.
-  Here the owner creates events and markets; the Propose and Proposals screens stay empty.
+- **Parts of the proposal catalogue.** Proposing, pledging, review, opening and seed shares work as on NEAR, with
+  three differences: a pledge that reaches the goal does not open the market by itself (anyone presses **Open the
+  market**, which runs as a few transactions); a full board refuses a new proposal instead of evicting the weakest;
+  and there is no storage fund (each proposal's reserve pays the rent of what its opening creates).
 - **OutLayer.** Outcomes come from the reporter key (`pnpm -C scripts resolver`) or the owner; the SOL/USD reference
   from the reporter or a Pyth price account.
 - The NEAR staging, release and end-to-end tooling.

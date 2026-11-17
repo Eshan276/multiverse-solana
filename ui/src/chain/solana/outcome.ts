@@ -74,7 +74,7 @@ export function sendErrorText(e: unknown): string {
   return cleanError(raw) || raw;
 }
 
-// ---- SOL event helpers the proposal screens use; the catalogue is not on Solana yet, so nothing is reported ----
+// ---- what the proposal screens read from a transaction: the program logs MarketOpened(proposal, market) ----
 
 export type NepEvent = { standard: string; version?: string; event: string; data: Record<string, unknown>[] };
 export const eventsOf = (_o: TxOutcome, _standard?: string): NepEvent[] => [];
