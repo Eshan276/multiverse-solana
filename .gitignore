@@ -6,3 +6,9 @@ node_modules
 test-ledger
 .yarn
 .surfpool
+
+# wasm-pack output
+crates/multiverse-wasm/pkg-*
+# demo keys and local deployments
+deployments/keys
+deployments/localnet.json

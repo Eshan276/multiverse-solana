@@ -1,0 +1,27 @@
+{
+  "name": "multiverse-scripts",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Origami Verse on Solana: localnet, deployment, demo seeding, keeper and the FRED resolver",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node --import tsx --test \"lib/**/*.test.ts\"",
+    "localnet": "bash localnet.sh",
+    "provision": "tsx deploy.ts",
+    "seed": "tsx seed-demo.ts",
+    "keeper": "tsx keeper.ts",
+    "resolver": "tsx resolver.ts"
+  },
+  "dependencies": {
+    "@multiverse/sdk": "workspace:*",
+    "@solana/spl-token": "0.4.15",
+    "@solana/web3.js": "1.99.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}

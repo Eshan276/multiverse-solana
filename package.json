@@ -1,0 +1,15 @@
+{
+  "name": "multiverse-solana",
+  "private": true,
+  "description": "Origami Verse on Solana: program, view engine, SDK, scripts and the app",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "build:program": "anchor build",
+    "sync-idl": "node sdk/sync-idl.mjs",
+    "build:wasm": "bash scripts/build-wasm.sh",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  }
+}
