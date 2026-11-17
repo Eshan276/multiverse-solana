@@ -9,8 +9,10 @@ import {
   depositPda,
   ledgerPda,
   loanPda,
+  marketPda,
   type Mv,
   poolPda,
+  type ProposalRef,
   rootSharePda,
   TIER_CODE,
   type CollateralArg,
@@ -39,7 +41,28 @@ export interface Translated {
   setup: TransactionInstruction[];
   /** The actions, then the payouts. */
   main: TransactionInstruction[];
+  /** Follow-up transactions, in order (an opening's pools). */
+  after?: TransactionInstruction[][];
 }
+
+/** How many `open_pools` steps go in one transaction. */
+export const POOLS_PER_TX = 4;
+
+/** `open_steps`: an opening's state and the next ids its steps create. */
+type OpenSteps = {
+  proposal_id: number;
+  status: string;
+  kind: "market" | "new_event";
+  proposer: string;
+  event_ids: number[];
+  question: string;
+  market_id: number;
+  next_event_id: number;
+  next_market_id: number;
+  next_pool_id: number;
+  pools_to_create: number;
+};
+type StaleProposal = { proposal_id: number; proposer: string; kind: "market" | "new_event"; event_ids: number[]; question: string };
 
 export class UnsupportedAction extends Error {
   constructor(what: string) {
@@ -74,12 +97,12 @@ export function parsePiece(piece: string): CollateralArg {
 }
 
 const OUTLAYER = "OutLayer is not part of the Solana deployment; the reference comes from the reporter or Pyth.";
-const CATALOGUE = "Market proposals and pledges are not on the Solana deployment yet; the owner opens markets for now.";
 
 export async function translate(tx: Tx, ctx: TranslateCtx): Promise<Translated> {
   const { mv, owner } = ctx;
   const setup: TransactionInstruction[] = [];
   const main: TransactionInstruction[] = [];
+  const after: TransactionInstruction[][] = [];
   const payouts = new Set<Asset>();
   const opened = new Set<string>();
   const scenarios = new Map<number, ScenarioInfo>();
@@ -124,6 +147,31 @@ export async function translate(tx: Tx, ctx: TranslateCtx): Promise<Translated> 
   const ensureDeposit = (sid: number, tier: Tier) => ensure(depositPda(sid, TIER_CODE[tier], owner), () => mv.openDeposit(owner, BigInt(sid), tier));
   const ensureRootShare = (sid: number) => ensure(rootSharePda(sid, owner), () => mv.openRootShare(owner, BigInt(sid)));
   const ensureBook = (sid: number, mask: number) => ensure(bookPda(sid, mask), () => mv.openBook(owner, BigInt(sid), mask));
+
+  // ---- proposals ----
+  const refOf = (p: { proposal_id: number; proposer: string; kind: string; event_ids: number[]; question: string }): ProposalRef => ({
+    id: BigInt(p.proposal_id),
+    proposer: new PublicKey(p.proposer),
+    kind: p.kind === "market" ? "market" : "new_event",
+    events: p.kind === "market" ? p.event_ids.map(BigInt) : [],
+    question: p.question,
+  });
+  const steps = (id: number) => ctx.view<OpenSteps>("open_steps", { proposal_id: id });
+  /** The markets and pools an opening or a proposal prices from. */
+  const pricing = async (events: readonly number[]): Promise<PublicKey[]> => {
+    const markets = await ctx.view<{ scenario_id: number; pool_ids: number[] }[]>("pricing_markets", { event_ids: events });
+    return markets.flatMap((m) => [marketPda(m.scenario_id), ...m.pool_ids.map((id) => poolPda(id))]);
+  };
+  /** Ended proposals holding what this action needs (a set, a question, an event slot, the proposer's count) settle first. */
+  const settleStale = async (args: Record<string, unknown>) => {
+    const stale = await ctx.view<StaleProposal[]>("settle_first", { account_id: owner.toBase58(), ...args });
+    for (const p of stale) setup.push(await mv.settleProposal(owner, refOf(p)));
+  };
+  const nextProposalId = async (): Promise<bigint> => BigInt(await ctx.view<number>("proposal_count", {})) + 1n;
+  const marketEvents = async (id: number): Promise<bigint[]> => {
+    const st = await steps(id);
+    return st.kind === "market" ? st.event_ids.map(BigInt) : [];
+  };
 
   const plansOf = (x: unknown): PlanFill[][] =>
     ((x as { order_id: string; amount: string }[][] | undefined) ?? []).map((p) =>
@@ -284,6 +332,112 @@ export async function translate(tx: Tx, ctx: TranslateCtx): Promise<Translated> 
       case "set_market_listing":
         main.push(await mv.setListed(owner, big(a.scenario_id, "scenario_id"), Boolean(a.listed)));
         return;
+      case "propose_market": {
+        const events = ((a.event_ids as number[]) ?? []).map((e) => num(e, "event_id"));
+        await ensureUser();
+        await settleStale({ event_ids: events });
+        main.push(await mv.proposeMarket(owner, await nextProposalId(), events.map(BigInt), await pricing(events)));
+        return;
+      }
+      case "propose_event": {
+        const t = a.terms as { odds0_bps: number; mult_bps: [number, number] };
+        const question = String(a.question ?? "");
+        await ensureUser();
+        await settleStale({ question });
+        main.push(
+          await mv.proposeEvent(
+            owner,
+            await nextProposalId(),
+            {
+              question,
+              outcomeNames: (a.outcome_names as string[]) ?? [],
+              rule: String(a.rule ?? ""),
+              source: String(a.source ?? ""),
+              deadlineSec: num(a.deadline_sec, "deadline_sec"),
+              category: num(a.category ?? 0, "category"),
+              terms: { odds0Bps: t.odds0_bps, multBps: t.mult_bps },
+            },
+            await pricing([]),
+          ),
+        );
+        return;
+      }
+      case "cancel_proposal":
+      case "reject_proposal":
+      case "settle_proposal": {
+        const ref = refOf(await steps(num(a.proposal_id, "proposal_id")));
+        main.push(
+          method === "cancel_proposal"
+            ? await mv.cancelProposal(owner, ref)
+            : method === "reject_proposal"
+              ? await mv.rejectProposal(owner, ref, Boolean(a.forfeit_bond))
+              : await mv.settleProposal(owner, ref),
+        );
+        return;
+      }
+      case "approve_proposal": {
+        const st = await steps(num(a.proposal_id, "proposal_id"));
+        const t = a.terms as { odds0_bps: number; mult_bps: [number, number] } | null | undefined;
+        const terms = t ? { odds0Bps: t.odds0_bps, multBps: t.mult_bps } : null;
+        main.push(await mv.approveProposal(owner, BigInt(st.proposal_id), new PublicKey(st.proposer), terms, terms ? await pricing([]) : []));
+        return;
+      }
+      case "top_up_proposal":
+        main.push(await mv.topUpProposal(owner, big(a.proposal_id, "proposal_id"), deposit));
+        return;
+      case "withdraw_pledge": {
+        const id = num(a.proposal_id, "proposal_id");
+        const amount = (x: unknown) => (x === null || x === undefined ? null : big(x, "amount"));
+        main.push(await mv.withdrawPledge(owner, BigInt(id), amount(a.sol), amount(a.usdc), await marketEvents(id)));
+        payouts.add("sol").add("usdc");
+        return;
+      }
+      case "claim_unused":
+        main.push(await mv.claimUnused(owner, big(a.proposal_id, "proposal_id")));
+        payouts.add("sol").add("usdc");
+        return;
+      case "seed_withdraw": {
+        const id = num(a.proposal_id, "proposal_id");
+        const sid = (await steps(id)).market_id;
+        await ensureLedger(sid);
+        main.push(
+          await mv.seedWithdraw(
+            owner,
+            BigInt(id),
+            BigInt(sid),
+            a.shares === null || a.shares === undefined ? null : big(a.shares, "shares"),
+            minOutOf(a.min_sol_out),
+            minOutOf(a.min_usdc_out),
+            await pools(sid),
+          ),
+        );
+        payouts.add("sol").add("usdc");
+        return;
+      }
+      case "open_market": {
+        // a crank: the market and its seeding, then the pools a few per transaction
+        const st = await steps(num(a.proposal_id, "proposal_id"));
+        const id = BigInt(st.proposal_id);
+        const proposer = new PublicKey(st.proposer);
+        let market: number;
+        if (st.status === "pledging") {
+          market = st.next_market_id;
+          main.push(
+            st.kind === "market"
+              ? await mv.openMarketProposal(owner, id, BigInt(market), st.event_ids.map(BigInt), await pricing(st.event_ids))
+              : await mv.openEventProposal(owner, id, st.question, BigInt(st.next_event_id), BigInt(market), await pricing([])),
+          );
+        } else if (st.status === "opening") {
+          market = st.market_id;
+        } else {
+          throw new Error(`Proposal ${st.proposal_id} is ${st.status}; only a pledging proposal opens.`);
+        }
+        const creates: TransactionInstruction[] = [];
+        for (let i = 0; i < st.pools_to_create; i++) creates.push(await mv.openPools(owner, id, proposer, BigInt(market), BigInt(st.next_pool_id + i)));
+        if (main.length === 0) main.push(...creates.splice(0, POOLS_PER_TX));
+        for (let i = 0; i < creates.length; i += POOLS_PER_TX) after.push(creates.slice(i, i + POOLS_PER_TX));
+        return;
+      }
       case "storage_deposit":
         await ensureUser();
         return;
@@ -294,7 +448,6 @@ export async function translate(tx: Tx, ctx: TranslateCtx): Promise<Translated> 
       case "request_resolution":
         throw new UnsupportedAction(OUTLAYER);
       default:
-        if (/proposal|pledge|propose|seed_withdraw|claim_unused|open_market|top_up/.test(method)) throw new UnsupportedAction(CATALOGUE);
         throw new UnsupportedAction(`${method} is not available on Solana.`);
     }
   };
@@ -392,8 +545,11 @@ export async function translate(tx: Tx, ctx: TranslateCtx): Promise<Translated> 
       case "fund_insurance":
         main.push(await mv.fundInsurance(owner, BigInt(sid), tier, internal));
         return;
-      case "pledge":
-        throw new UnsupportedAction(CATALOGUE);
+      case "pledge": {
+        const id = num(msg.proposal_id, "proposal_id");
+        main.push(await mv.pledge(owner, BigInt(id), asset, internal, await marketEvents(id)));
+        return;
+      }
       default:
         throw new UnsupportedAction(`${String(msg.action)} is not available on Solana.`);
     }
@@ -419,8 +575,10 @@ export async function translate(tx: Tx, ctx: TranslateCtx): Promise<Translated> 
     }
   };
 
+  let deposit = 0n;
   for (const action of tx.actions as FunctionCall[]) {
     const { methodName, args } = action.params;
+    deposit = BigInt(action.params.deposit ?? "0");
     if (tx.receiverId === ctx.programId) await program(methodName, args);
     else if (tx.receiverId === mv.mints.sol.toBase58()) await token("sol", methodName, args);
     else if (tx.receiverId === mv.mints.usdc.toBase58()) await token("usdc", methodName, args);
@@ -430,5 +588,5 @@ export async function translate(tx: Tx, ctx: TranslateCtx): Promise<Translated> 
     await ensureAta(asset);
     main.push(await mv.withdraw(owner, asset, null));
   }
-  return { setup, main };
+  return after.length ? { setup, main, after } : { setup, main };
 }

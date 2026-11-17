@@ -877,6 +877,12 @@ export class Mv {
     return this.m.setGuardian(guardian).accountsStrict(this.ownerOnly(owner)).instruction();
   }
 
+  /** The TWAP window (at least 64 s): how long a pool's average must cover before a price is trusted. */
+  async setTwapWindow(owner: PublicKey, sec: number): Promise<Ix> {
+    const config = await this.program.account.config.fetch(configPda());
+    return this.m.setParams({ ...config.params, twapWindowSec: bn(sec) }).accountsStrict(this.ownerOnly(owner)).instruction();
+  }
+
   setDisputeWindow(owner: PublicKey, sec: number): Promise<Ix> {
     return this.m.setDisputeWindow(bn(sec)).accountsStrict(this.ownerOnly(owner)).instruction();
   }

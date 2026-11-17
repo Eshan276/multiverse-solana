@@ -166,7 +166,7 @@ describe("the owner console", () => {
 });
 
 describe("the storage balance", () => {
-  const SOL = 10n ** 24n;
+  const SOL = 10n ** 9n; // lamports
   it("tops the free part up to the margin, and keeps the margin when withdrawing", async () => {
     const { STORAGE_MARGIN, storageTopUp, storageToWithdraw } = await import("./governance");
     expect(STORAGE_MARGIN).toBe((2n * SOL) / 100n);

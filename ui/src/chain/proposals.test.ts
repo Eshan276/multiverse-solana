@@ -23,10 +23,10 @@ import {
 } from "./proposals";
 
 const E18 = 10n ** 18n;
-const SOL = 10n ** 24n;
+const SOL = 10n ** 9n;
 const near = (s: string) => {
   const [w, f = ""] = s.split(".");
-  return BigInt(w) * SOL + BigInt((f + "0".repeat(24)).slice(0, 24));
+  return BigInt(w) * SOL + BigInt((f + "0".repeat(9)).slice(0, 9));
 };
 
 /** The testnet MarketParams of web 7.8 (only the fields these functions read are meaningful). */
@@ -100,7 +100,7 @@ describe("deposits (web 7.8)", () => {
 
   it("shows SOL rounded up to 0.001", () => {
     expect(nearText(near("0.15"))).toBe("0.150");
-    expect(nearText(near("0.1500001"))).toBe("0.151");
+    expect(nearText(near("0.150001"))).toBe("0.151");
   });
 });
 

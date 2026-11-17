@@ -206,8 +206,15 @@ async function main(): Promise<void> {
     `pool ${spotId}: spot at ${fmt4(implied)}`,
   );
 
+  // proposals price new markets from the anchor market's implied spot
+  const anchorId = spotFrom === "binary" ? mBin : m2x2;
+  await send(mv, [await mv.setMarketAnchors(o, [anchorId])], [owner], `anchor market ${anchorId}: proposals price from it`);
+
   if (opts["min-age"]) {
     const minAge = Number(opts["min-age"]);
+    // proposals price from a full TWAP window (30 min by default): a short one lets a fresh localnet propose soon
+    const window = Math.max(64, 2 * minAge);
+    await send(mv, [await mv.setTwapWindow(o, window)], [owner], `TWAP window ${window}s`);
     for (const m of [m2x2, mBin]) {
       await send(
         mv,

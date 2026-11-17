@@ -101,7 +101,7 @@ export const pledgeWords = (pl: Pick<Pledge, "usdc" | "sol">): string =>
  * Proposals and pledges are stored at the caller's expense: the contract charges the bytes to the caller's storage
  * balance and refuses with InsufficientStorage when its free part is short. A screen keeps this much free.
  */
-export const STORAGE_MARGIN = 20_000_000_000_000_000_000_000n; // 0.02 SOL
+export const STORAGE_MARGIN = 20_000_000n; // 0.02 SOL, in lamports
 
 /** What to add so the free storage balance reaches the margin (0 when it already does). */
 export const storageTopUp = (free: bigint | undefined, margin = STORAGE_MARGIN): bigint => (free === undefined ? margin : free >= margin ? 0n : margin - free);
@@ -109,7 +109,7 @@ export const storageTopUp = (free: bigint | undefined, margin = STORAGE_MARGIN):
 /** The free SOL worth taking back, keeping the margin for the next proposal or pledge (0 below a thousandth). */
 export function storageToWithdraw(free: bigint, margin = STORAGE_MARGIN): bigint {
   const out = free - margin;
-  return out >= 1_000_000_000_000_000_000_000n ? out : 0n;
+  return out >= 1_000_000n ? out : 0n;
 }
 
 // ---- resolution ----

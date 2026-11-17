@@ -8,7 +8,7 @@ import { budget, Mv } from "@multiverse/sdk";
 import { ConnectionProvider, useConnection, useWallet as useAdapter, WalletProvider as AdapterProvider } from "@solana/wallet-adapter-react";
 import { useWalletModal, WalletModalProvider } from "@solana/wallet-adapter-react-ui";
 import { UnsafeBurnerWalletAdapter } from "@solana/wallet-adapter-unsafe-burner";
-import { PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
+import { Keypair, PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 
@@ -31,7 +31,7 @@ export type WalletApi = {
   fixtures: boolean;
   connect: () => Promise<void>;
   disconnect: () => Promise<void>;
-  /** Signs and sends one action (one or two transactions) and resolves with the last one's outcome. */
+  /** Signs and sends one action (one transaction, or a few in order) and resolves with the last one's outcome. */
   send: (tx: Tx) => Promise<TxOutcome>;
   /** Unused (web's fixture persona picker). */
   picker: { open: boolean; close: () => void; choose: (persona: string) => void };
@@ -48,8 +48,29 @@ export function useWallet(): WalletApi {
 /** The largest serialized transaction the cluster takes. */
 const MAX_TX_BYTES = 1232;
 
+const BURNER_KEY = "mv.localnet.burner";
+
+/** The localnet burner, kept across page loads (the stock one makes a new key, and an empty wallet, on every load). */
+class LocalnetBurner extends UnsafeBurnerWalletAdapter {
+  override async connect(): Promise<void> {
+    let kp: Keypair | undefined;
+    try {
+      const saved = window.localStorage.getItem(BURNER_KEY);
+      if (saved) kp = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(saved) as number[]));
+    } catch {
+      kp = undefined;
+    }
+    if (!kp) {
+      kp = Keypair.generate();
+      window.localStorage.setItem(BURNER_KEY, JSON.stringify(Array.from(kp.secretKey)));
+    }
+    (this as unknown as { _keypair: Keypair })._keypair = kp;
+    this.emit("connect", kp.publicKey);
+  }
+}
+
 export function WalletProvider({ children }: { children: ReactNode }) {
-  const wallets = useMemo(() => (ENV.network === "localnet" ? [new UnsafeBurnerWalletAdapter()] : []), []);
+  const wallets = useMemo(() => (ENV.network === "localnet" ? [new LocalnetBurner()] : []), []);
   return (
     <ConnectionProvider endpoint={ENV.rpcUrls[0] ?? "http://127.0.0.1:8899"} config={{ commitment: "confirmed" }}>
       <AdapterProvider wallets={wallets} autoConnect>
@@ -117,7 +138,7 @@ function SolanaWallet({ children }: { children: ReactNode }) {
       if (!owner) throw new Error("Connect a wallet first.");
       const src = (await readSource()) as SolanaReadSource;
       const mv = new Mv(connection, { sol: new PublicKey(ENV.solId), usdc: new PublicKey(ENV.usdcId) });
-      const { setup, main } = await translate(tx, {
+      const { setup, main, after = [] } = await translate(tx, {
         mv,
         owner,
         programId: ENV.contractId,
@@ -136,6 +157,18 @@ function SolanaWallet({ children }: { children: ReactNode }) {
         }
         if (!fits(main, owner)) throw new Error("This action is too large for one Solana transaction; try a smaller one.");
         outcome = await sendOne(main);
+      }
+      // follow-up transactions (an opening's pools), each after the one before landed
+      for (const group of after) {
+        if (outcome.err) break;
+        if (fits(group, owner)) {
+          outcome = await sendOne(group);
+        } else {
+          for (const ix of group) {
+            outcome = await sendOne([ix]);
+            if (outcome.err) break;
+          }
+        }
       }
       src.invalidate();
       return outcome;

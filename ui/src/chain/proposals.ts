@@ -154,10 +154,11 @@ export function proposalDeposit(kind: "market" | "new_event", worldCount: number
 }
 
 /** SOL from yocto with three decimals, rounded up (a deposit is never understated). */
-export function nearText(yocto: bigint): string {
-  const milli = 10n ** 21n;
-  const up = ((yocto + milli - 1n) / milli) * milli;
-  return fmt(up / 10n ** 6n, 3);
+/** Lamports as SOL, rounded up to 0.001 (bonds, reserves, rent). */
+export function nearText(lamports: bigint): string {
+  const milli = 10n ** 6n;
+  const up = ((lamports + milli - 1n) / milli) * milli;
+  return fmt(up * 10n ** 9n, 3);
 }
 
 // ---- seed withdrawal minimums (7.6) ----

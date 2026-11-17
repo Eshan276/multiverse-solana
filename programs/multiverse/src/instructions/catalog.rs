@@ -776,7 +776,7 @@ pub fn seed_withdraw<'info>(
     let (sol, usdc) = catalog::claim_unused(&mut a.proposal, &mut a.pledge);
     a.user.real_credit(Asset::Sol, sol)?;
     a.user.real_credit(Asset::Usdc, usdc)?;
-    catalog::seed_withdraw(
+    let (sol_out, usdc_out) = catalog::seed_withdraw(
         &mut a.market,
         &mut rem.pools,
         &mut a.user,
@@ -787,6 +787,7 @@ pub fn seed_withdraw<'info>(
     )?;
     a.pledge.withdrawn_shares += shares;
     rem.store()?;
+    msg!("SeedWithdrawn({}, {}, {}, {})", pid, shares, sol_out, usdc_out);
     if catalog::pledge_done(&a.proposal, &a.pledge) {
         a.proposal.pledgers = a.proposal.pledgers.saturating_sub(1);
         a.user.pledges = a.user.pledges.saturating_sub(1);
@@ -1064,6 +1065,7 @@ pub fn open_pools(ctx: Context<OpenPools>) -> Result<()> {
         p.reserve = 0;
         a.proposer_user.live_proposals = a.proposer_user.live_proposals.saturating_sub(1);
         move_lamports(&info, &a.proposer.to_account_info(), back)?;
+        msg!("MarketOpened({}, {})", pid, a.market.id);
     }
     Ok(())
 }

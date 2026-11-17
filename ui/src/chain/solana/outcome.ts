@@ -79,9 +79,17 @@ export function sendErrorText(e: unknown): string {
 export type NepEvent = { standard: string; version?: string; event: string; data: Record<string, unknown>[] };
 export const eventsOf = (_o: TxOutcome, _standard?: string): NepEvent[] => [];
 export const createdProposalId = (_o: TxOutcome): number | undefined => undefined;
-export const openedMarketId = (_o: TxOutcome): number | undefined => undefined;
-export function pledgeResult(_o: TxOutcome): { pledged: boolean; openScheduled: boolean; openDeferred: string | undefined } {
-  return { pledged: false, openScheduled: false, openDeferred: undefined };
+/** The market an opening's last transaction listed (`MarketOpened(proposal, market)` in the program log). */
+export function openedMarketId(o: TxOutcome): number | undefined {
+  for (const line of o.logs) {
+    const m = /MarketOpened\((\d+), (\d+)\)/.exec(line);
+    if (m) return Number(m[2]);
+  }
+  return undefined;
+}
+/** On Solana a pledge never opens the market by itself: anyone opens a ready proposal (its page's Open button). */
+export function pledgeResult(o: TxOutcome): { pledged: boolean; openScheduled: boolean; openDeferred: string | undefined } {
+  return { pledged: o.err === null || o.err === undefined, openScheduled: false, openDeferred: undefined };
 }
 export const pledgeReturnedLine = (_o: TxOutcome): string | undefined => undefined;
 export const seedWithdrawnLine = (_o: TxOutcome): string | undefined => undefined;
