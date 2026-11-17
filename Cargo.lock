@@ -1931,6 +1931,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "multiverse-wasm"
+version = "1.0.0"
+dependencies = [
+ "anchor-lang",
+ "litesvm",
+ "litesvm-token",
+ "multiverse",
+ "multiverse-math",
+ "serde_json",
+ "solana-keypair",
+ "solana-message",
+ "solana-signer",
+ "solana-transaction",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "num-bigint"
 version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"

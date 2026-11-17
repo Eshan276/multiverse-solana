@@ -1,0 +1,26 @@
+[package]
+name = "multiverse-wasm"
+version = "1.0.0"
+description = "Read side for the app: loads a snapshot of the program's accounts and answers the NEAR view methods with the same JSON, running the program's own logic"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+anchor-lang = "1.2.0"
+multiverse = { path = "../../programs/multiverse", default-features = false, features = ["no-entrypoint"] }
+multiverse-math = { path = "../multiverse-math" }
+serde_json = "1"
+wasm-bindgen = "0.2"
+
+[dev-dependencies]
+litesvm = "0.17.0"
+litesvm-token = "0.17.0"
+solana-message = "4.2.4"
+solana-transaction = "4.1.5"
+solana-signer = "3.0.1"
+solana-keypair = "3.1.2"
