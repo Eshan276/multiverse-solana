@@ -1,0 +1,14 @@
+# Origami Verse
+
+> Hold SOL in the futures you like and dollars in the ones you fear. Conditional "verse" tokens for every possible world of one to three real events, world pools and an order book, worst-world lending in three tiers, resolution from public sources. Runs on Solana devnet with test tokens.
+
+## Docs
+
+- [The complete guide](http://localhost:5173/docs.md): every concept, number, screen, view and call, in plain Markdown
+- [Whitepaper](http://localhost:5173/origami-verse-whitepaper.pdf): the design in depth (PDF)
+- [README](README.md): accounts, setup, tests and deployment
+
+## App
+
+- [Live site](http://localhost:5173/): markets, hedging, lending, proposals, resolution
+- [How it works](http://localhost:5173/docs/): the same guide as a web page, with live numbers
