@@ -117,6 +117,13 @@ impl Args<'_> {
         Asset::parse(t).ok_or_else(|| format!("WrongAsset({t})"))
     }
 
+    pub fn opt_u64s(&self, k: &str) -> Result<Option<Vec<u64>>, String> {
+        match self.get(k) {
+            None => Ok(None),
+            Some(_) => self.u64s(k).map(Some),
+        }
+    }
+
     pub fn u64s(&self, k: &str) -> Result<Vec<u64>, String> {
         match self.get(k) {
             Some(Value::Array(a)) => a
@@ -919,7 +926,7 @@ impl<'a> View<'a> {
                 }));
             }
         }
-        Ok(json!({ "markets": markets, "proposals": [] }))
+        Ok(json!({ "markets": markets, "proposals": crate::catalog::related_proposals(self, &m.event_ids) }))
     }
 
     pub fn event_meta(&self, a: &Args) -> Out {
@@ -1637,10 +1644,23 @@ pub fn call(snap: &Snapshot, method: &str, args: &Map<String, Value>) -> Out {
         "reporter_id" => Ok(json!(v.config.reporter.map(|p| p.to_string()))),
         "dispute_window_sec" => Ok(json!(v.config.params.dispute_window_sec)),
         // The catalogue's proposals are not ported yet; these answer as an empty catalogue.
-        "list_proposals" => Ok(json!({ "proposals": [], "next_from": null })),
+        "list_proposals" => v.list_proposals(&a),
         "proposal_count" => Ok(json!(v.config.proposal_count)),
-        "get_proposal" | "pledge_of" | "opening_preview" | "seed_vault" | "reference_market_of" => Ok(Value::Null),
-        "pledges_of" | "proposals_of_event" => Ok(json!([])),
+        "get_proposal" => v.get_proposal(&a),
+        "pledge_of" => v.pledge_of(&a),
+        "pledges_of" => v.pledges_of(&a),
+        "pledge_preview" => v.pledge_preview(&a),
+        "opening_preview" => v.opening_preview(&a),
+        "seed_vault" => v.seed_vault(&a),
+        "preview_seed_withdraw" => v.preview_seed_withdraw(&a),
+        "proposals_of_event" => v.proposals_of_event(&a),
+        "market_check" => v.market_check(&a),
+        "event_check" => v.event_check(&a),
+        "market_of_events" => v.market_of_events(&a),
+        "reference_market_of" => v.reference_market_of(&a),
+        "settle_first" => v.settle_first(&a),
+        "pricing_markets" => v.pricing_markets(&a),
+        "open_steps" => v.open_steps(&a),
         // OutLayer is not part of the Solana port.
         "get_outlayer_config" | "get_outlayer_dates" => Ok(Value::Null),
         _ => Err(format!("MethodNotFound({method})")),

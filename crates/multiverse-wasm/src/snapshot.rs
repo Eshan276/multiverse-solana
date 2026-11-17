@@ -21,6 +21,8 @@ pub struct Snapshot {
     pub loans: BTreeMap<(u64, u8, Pubkey), Loan>,
     pub deposits: BTreeMap<(u64, u8, Pubkey), Deposit>,
     pub root_shares: BTreeMap<(u64, Pubkey), RootShare>,
+    pub proposals: BTreeMap<u64, Proposal>,
+    pub pledges: BTreeMap<(u64, Pubkey), Pledge>,
 }
 
 fn is<T: Discriminator>(data: &[u8]) -> bool {
@@ -75,6 +77,12 @@ impl Snapshot {
         });
         put!(RootShare, |s: &mut Self, v: RootShare| {
             s.root_shares.insert((v.market_id, v.owner), v);
+        });
+        put!(Proposal, |s: &mut Self, v: Proposal| {
+            s.proposals.insert(v.id, v);
+        });
+        put!(Pledge, |s: &mut Self, v: Pledge| {
+            s.pledges.insert((v.proposal_id, v.owner), v);
         });
         false
     }

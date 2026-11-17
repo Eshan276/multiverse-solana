@@ -3,6 +3,8 @@
 
 #![allow(dead_code)]
 
+pub mod catalog;
+
 use anchor_lang::prelude::{AccountMeta, Clock, Pubkey};
 use anchor_lang::solana_program::instruction::Instruction;
 use anchor_lang::{AccountDeserialize, InstructionData, ToAccountMetas};

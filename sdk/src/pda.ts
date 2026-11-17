@@ -42,3 +42,27 @@ export const depositPda = (market: bigint | number, tier: number, owner: PublicK
 export const rootSharePda = (market: bigint | number, owner: PublicKey): PublicKey =>
   find([s("root"), u64le(market), owner.toBytes()]);
 export const faucetPda = (mint: PublicKey): PublicKey => find([s("faucet"), mint.toBytes()], FAUCET_PROGRAM_ID);
+
+export const proposalPda = (id: bigint | number): PublicKey => find([s("proposal"), u64le(id)]);
+export const pledgePda = (proposal: bigint | number, owner: PublicKey): PublicKey =>
+  find([s("pledge"), u64le(proposal), owner.toBytes()]);
+
+/** The canonical key of an event set: ids ascending, zero-padded to three, as little-endian u64s. */
+export function setSeed(ids: readonly (bigint | number)[]): Uint8Array {
+  const sorted = ids.map(BigInt).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const out = new Uint8Array(24);
+  sorted.slice(0, 3).forEach((id, i) => out.set(u64le(id), i * 8));
+  return out;
+}
+
+/** The index of a market proposal's event set. */
+export const setIndexPda = (ids: readonly (bigint | number)[]): PublicKey => find([s("set"), setSeed(ids)]);
+
+/** `sha256(lowercase_ascii(trim(question)))`, as the program hashes it. */
+export async function questionHash(question: string): Promise<Uint8Array> {
+  const normal = question.trim().replace(/[A-Z]/g, (c) => c.toLowerCase());
+  return new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", enc.encode(normal)));
+}
+
+/** The index of a new-event proposal's question. */
+export const questionIndexPda = async (question: string): Promise<PublicKey> => find([s("question"), await questionHash(question)]);

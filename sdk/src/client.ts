@@ -33,8 +33,12 @@ import {
   ledgerPda,
   loanPda,
   marketPda,
+  pledgePda,
   poolPda,
   positionPda,
+  proposalPda,
+  questionIndexPda,
+  setIndexPda,
   rootSharePda,
   userPda,
   vaultPda,
@@ -57,6 +61,29 @@ export const PAUSE_FLAGS = ["trade", "mint", "transfer", "lend", "liquidate", "o
 export type PauseFlagName = (typeof PAUSE_FLAGS)[number];
 export const pauseBits = (flags: readonly PauseFlagName[]): number =>
   flags.reduce((b, f) => b | (1 << PAUSE_FLAGS.indexOf(f)), 0);
+
+/** A new event's opening shape: the odds of outcome 0 and each outcome's SOL price multiplier, in bps. */
+export interface OpeningTermsArg {
+  odds0Bps: number;
+  multBps: [number, number];
+}
+
+/** What the end of a proposal needs to know about it. */
+export interface ProposalRef {
+  id: bigint;
+  proposer: PublicKey;
+  kind: "market" | "new_event";
+  /** A market proposal's events. */
+  events: readonly bigint[];
+  /** A new event's question. */
+  question: string;
+}
+
+/** The index a live proposal holds: its event set's or its question's. */
+export const proposalIndex = (p: ProposalRef): Promise<PublicKey> =>
+  p.kind === "market" ? Promise.resolve(setIndexPda(p.events)) : questionIndexPda(p.question);
+
+const terms = (t: OpeningTermsArg) => ({ odds0Bps: t.odds0Bps, multBps: t.multBps });
 
 export interface PlanFill {
   orderId: bigint;
@@ -476,6 +503,195 @@ export class Mv {
   }
 
   // ---------------------------------------------------------------------------------------------------------
+  // Proposals and pledges
+  // ---------------------------------------------------------------------------------------------------------
+
+  /** `pricing`: the anchor markets and their pools (the goal is priced now). */
+  async proposeEvent(
+    proposer: PublicKey,
+    id: bigint,
+    e: { question: string; outcomeNames: string[]; rule: string; source: string; deadlineSec: number; category: number; terms: OpeningTermsArg },
+    pricing: PublicKey[],
+  ): Promise<Ix> {
+    return this.m
+      .proposeEvent(e.question, e.outcomeNames, e.rule, e.source, bn(e.deadlineSec), e.category, terms(e.terms))
+      .accountsStrict({
+        config: configPda(),
+        proposal: proposalPda(id),
+        index: await questionIndexPda(e.question),
+        user: userPda(proposer),
+        proposer,
+        systemProgram: SystemProgram.programId,
+      })
+      .remainingAccounts(readOnly(pricing))
+      .instruction();
+  }
+
+  /** `pricing`: every market of one of the events, the anchor and reference markets, and their pools. */
+  proposeMarket(proposer: PublicKey, id: bigint, events: readonly bigint[], pricing: PublicKey[]): Promise<Ix> {
+    return this.m
+      .proposeMarket(events.map(bn))
+      .accountsStrict({
+        config: configPda(),
+        proposal: proposalPda(id),
+        index: setIndexPda(events),
+        user: userPda(proposer),
+        proposer,
+        systemProgram: SystemProgram.programId,
+      })
+      .remainingAccounts([...writable(events.map(eventPda)), ...readOnly(pricing)])
+      .instruction();
+  }
+
+  private async endAccounts(p: ProposalRef, caller: PublicKey) {
+    return {
+      config: configPda(),
+      proposal: proposalPda(p.id),
+      index: await proposalIndex(p),
+      proposerUser: userPda(p.proposer),
+      proposer: p.proposer,
+      caller,
+    };
+  }
+
+  async cancelProposal(caller: PublicKey, p: ProposalRef): Promise<Ix> {
+    return this.m
+      .cancelProposal()
+      .accountsStrict(await this.endAccounts(p, caller))
+      .remainingAccounts(writable(p.events.map(eventPda)))
+      .instruction();
+  }
+
+  async rejectProposal(owner: PublicKey, p: ProposalRef, forfeitBond: boolean): Promise<Ix> {
+    return this.m.rejectProposal(forfeitBond).accountsStrict(await this.endAccounts(p, owner)).instruction();
+  }
+
+  /** Anyone: applies an ended proposal's status (a no-op while it lives). */
+  async settleProposal(caller: PublicKey, p: ProposalRef): Promise<Ix> {
+    return this.m
+      .settleProposal()
+      .accountsStrict(await this.endAccounts(p, caller))
+      .remainingAccounts(writable(p.events.map(eventPda)))
+      .instruction();
+  }
+
+  /** `pricing` is needed only when the terms change. */
+  approveProposal(owner: PublicKey, id: bigint, proposer: PublicKey, t: OpeningTermsArg | null, pricing: PublicKey[] = []): Promise<Ix> {
+    return this.m
+      .approveProposal(t ? terms(t) : null)
+      .accountsStrict({ config: configPda(), proposal: proposalPda(id), proposer, owner })
+      .remainingAccounts(readOnly(pricing))
+      .instruction();
+  }
+
+  topUpProposal(payer: PublicKey, id: bigint, lamports: bigint): Promise<Ix> {
+    return this.m
+      .topUpProposal(bn(lamports))
+      .accountsStrict({ config: configPda(), proposal: proposalPda(id), payer, systemProgram: SystemProgram.programId })
+      .instruction();
+  }
+
+  /** From the internal balance. `events`: a market proposal's events. */
+  pledge(owner: PublicKey, id: bigint, a: AssetName, amount: bigint, events: readonly bigint[]): Promise<Ix> {
+    return this.m
+      .pledge(asset(a), bn(amount))
+      .accountsStrict({
+        config: configPda(),
+        proposal: proposalPda(id),
+        pledge: pledgePda(id, owner),
+        user: userPda(owner),
+        owner,
+        systemProgram: SystemProgram.programId,
+      })
+      .remainingAccounts(readOnly(events.map(eventPda)))
+      .instruction();
+  }
+
+  private pledgeOut(owner: PublicKey, id: bigint) {
+    return { config: configPda(), proposal: proposalPda(id), pledge: pledgePda(id, owner), user: userPda(owner), owner };
+  }
+
+  /** Into the internal balance; `null` = all of that asset. */
+  withdrawPledge(owner: PublicKey, id: bigint, sol: bigint | null, usdc: bigint | null, events: readonly bigint[]): Promise<Ix> {
+    return this.m
+      .withdrawPledge(optBn(sol), optBn(usdc))
+      .accountsStrict(this.pledgeOut(owner, id))
+      .remainingAccounts(readOnly(events.map(eventPda)))
+      .instruction();
+  }
+
+  claimUnused(owner: PublicKey, id: bigint): Promise<Ix> {
+    return this.m.claimUnused().accountsStrict(this.pledgeOut(owner, id)).instruction();
+  }
+
+  /** `pools`: every pool of the market. */
+  seedWithdraw(owner: PublicKey, id: bigint, market: bigint, shares: bigint | null, minSol: bigint[], minUsdc: bigint[], pools: PublicKey[]): Promise<Ix> {
+    return this.m
+      .seedWithdraw(optBn(shares), minSol.map(bn), minUsdc.map(bn))
+      .accountsStrict({
+        config: configPda(),
+        proposal: proposalPda(id),
+        pledge: pledgePda(id, owner),
+        market: marketPda(market),
+        user: userPda(owner),
+        ledger: ledgerPda(market, owner),
+        owner,
+      })
+      .remainingAccounts(writable(pools))
+      .instruction();
+  }
+
+  /** `market`: the next market id. `pricing` as for `proposeMarket`. */
+  openMarketProposal(payer: PublicKey, id: bigint, market: bigint, events: readonly bigint[], pricing: PublicKey[]): Promise<Ix> {
+    return this.m
+      .openMarketProposal()
+      .accountsStrict({
+        config: configPda(),
+        proposal: proposalPda(id),
+        market: marketPda(market),
+        index: setIndexPda(events),
+        payer,
+        systemProgram: SystemProgram.programId,
+      })
+      .remainingAccounts([...writable(events.map(eventPda)), ...readOnly(pricing)])
+      .instruction();
+  }
+
+  /** `event`, `market`: the next ids. `pricing`: the anchor markets and their pools. */
+  async openEventProposal(payer: PublicKey, id: bigint, question: string, event: bigint, market: bigint, pricing: PublicKey[]): Promise<Ix> {
+    return this.m
+      .openEventProposal()
+      .accountsStrict({
+        config: configPda(),
+        proposal: proposalPda(id),
+        event: eventPda(event),
+        market: marketPda(market),
+        index: await questionIndexPda(question),
+        payer,
+        systemProgram: SystemProgram.programId,
+      })
+      .remainingAccounts(readOnly(pricing))
+      .instruction();
+  }
+
+  /** Creates the opening's next pool; `pool`: the next pool id. */
+  openPools(payer: PublicKey, id: bigint, proposer: PublicKey, market: bigint, pool: bigint): Promise<Ix> {
+    return this.m
+      .openPools()
+      .accountsStrict({
+        config: configPda(),
+        proposal: proposalPda(id),
+        market: marketPda(market),
+        pool: poolPda(pool),
+        proposerUser: userPda(proposer),
+        proposer,
+        payer,
+        systemProgram: SystemProgram.programId,
+      })
+      .instruction();
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
   // Lending
   // ---------------------------------------------------------------------------------------------------------
 
@@ -644,6 +860,13 @@ export class Mv {
 
   setDemoRecord(owner: PublicKey, record: unknown): Promise<Ix> {
     return this.m.setDemoRecord(JSON.stringify(record)).accountsStrict(this.ownerOnly(owner)).instruction();
+  }
+
+  /** The anchor markets new markets take their SOL price from (the rest of the catalogue's parameters kept). */
+  async setMarketAnchors(owner: PublicKey, anchors: readonly bigint[]): Promise<Ix> {
+    const config = await this.program.account.config.fetch(configPda());
+    const params = { ...config.marketParams, anchors: [0, 1, 2].map((i) => bn(anchors[i] ?? 0n)) };
+    return this.m.setMarketParams(params).accountsStrict(this.ownerOnly(owner)).instruction();
   }
 
   setReporter(owner: PublicKey, reporter: PublicKey | null): Promise<Ix> {

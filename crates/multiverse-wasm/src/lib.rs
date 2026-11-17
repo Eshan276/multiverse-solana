@@ -2,6 +2,7 @@
 //! [`Engine`] and asks it the NEAR view methods by name; the answers are the NEAR JSON shapes, computed with the
 //! program's own logic so the numbers match what the program would do.
 
+pub mod catalog;
 pub mod snapshot;
 pub mod views;
 
