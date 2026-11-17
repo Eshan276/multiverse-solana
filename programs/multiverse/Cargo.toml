@@ -27,6 +27,7 @@ anchor-lang = { version = "1.2.0", features = ["init-if-needed"] }
 anchor-spl = { version = "1.2.0", default-features = false, features = ["token", "token_2022", "associated_token"] }
 multiverse-math = { path = "../../crates/multiverse-math" }
 solana-program-entrypoint = "3.1.1"
+solana-sha256-hasher = "3.1.0"
 
 [dev-dependencies]
 litesvm = "0.17.0"

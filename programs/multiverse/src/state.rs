@@ -383,8 +383,8 @@ impl MarketParams {
         Self {
             bond_new_event: 200_000_000,
             bond_market: 50_000_000,
-            reserve_base: 50_000_000,
-            reserve_per_world: 25_000_000,
+            reserve_base: 30_000_000,
+            reserve_per_world: 45_000_000,
             proposal_ttl_sec: 1_209_600,
             review_ttl_sec: 1_209_600,
             min_pledge_window_sec: 86_400,
@@ -1123,4 +1123,243 @@ pub struct RootShare {
     pub market_id: u64,
     pub bump: u8,
     pub shares: u128,
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Proposals and pledges (NEAR's catalog)
+// ---------------------------------------------------------------------------------------------------------------
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, PartialEq, Eq, InitSpace)]
+pub enum ProposalKind {
+    /// A new binary event and its own market (Kind A); the owner reviews it first.
+    NewEvent,
+    /// A market on 1 to 3 existing events (Kind B).
+    Market,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, PartialEq, Eq, InitSpace)]
+pub enum ProposalStatus {
+    Review,
+    Pledging,
+    Opened,
+    Rejected,
+    Cancelled,
+    Expired,
+    Void,
+    /// The market exists and its pools are being created (`open_pools`); pledges are frozen.
+    Opening,
+}
+
+impl ProposalStatus {
+    /// Rejected, cancelled, expired or void: nothing can revive it.
+    pub fn is_terminal(self) -> bool {
+        matches!(
+            self,
+            ProposalStatus::Rejected | ProposalStatus::Cancelled | ProposalStatus::Expired | ProposalStatus::Void
+        )
+    }
+
+    pub fn is_live(self) -> bool {
+        matches!(self, ProposalStatus::Review | ProposalStatus::Pledging)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            ProposalStatus::Review => "review",
+            ProposalStatus::Pledging => "pledging",
+            ProposalStatus::Opened => "opened",
+            ProposalStatus::Rejected => "rejected",
+            ProposalStatus::Cancelled => "cancelled",
+            ProposalStatus::Expired => "expired",
+            ProposalStatus::Void => "void",
+            ProposalStatus::Opening => "opening",
+        }
+    }
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, PartialEq, Eq, InitSpace)]
+pub enum VoidReason {
+    None,
+    ReviewTimeout,
+    EventResolved,
+    EventFull,
+    MarketExists,
+    Evicted,
+}
+
+impl VoidReason {
+    pub fn name(self) -> &'static str {
+        match self {
+            VoidReason::None => "none",
+            VoidReason::ReviewTimeout => "review_timeout",
+            VoidReason::EventResolved => "event_resolved",
+            VoidReason::EventFull => "event_full",
+            VoidReason::MarketExists => "market_exists",
+            VoidReason::Evicted => "evicted",
+        }
+    }
+}
+
+/// A new event's opening shape: the odds of outcome 0 and each outcome's SOL price multiplier.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, Default, PartialEq, Eq, InitSpace)]
+pub struct OpeningTerms {
+    pub odds0_bps: u16,
+    pub mult_bps: [u16; 2],
+}
+
+/// What an opening froze; every pledger's shares and unused part follow from it.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, Default, PartialEq, Eq, InitSpace)]
+pub struct OpenRecord {
+    pub market_id: u64,
+    pub opened_at_sec: u64,
+    pub s_ref: u128,
+    pub pledged_sol: u128,
+    pub pledged_usdc: u128,
+    pub used_sol: u128,
+    pub used_usdc: u128,
+    pub shares: u128,
+}
+
+/// A pool the opening still has to create (`open_pools`), in creation order.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, PartialEq, Eq, InitSpace)]
+pub struct PoolPlan {
+    pub kind: PoolKind,
+    pub amount0: u128,
+    pub amount1: u128,
+}
+
+/// A proposed market. Holds the proposer's bond and opening reserve as lamports on top of its rent.
+#[account]
+pub struct Proposal {
+    pub id: u64,
+    pub bump: u8,
+    pub kind: ProposalKind,
+    pub status: ProposalStatus,
+    pub void_reason: VoidReason,
+    pub proposer: Pubkey,
+    /// The market's events, ascending, zero-padded; a new event's id once it opens.
+    pub event_ids: [u64; 3],
+    pub world_count: u8,
+    pub category: u8,
+    pub terms: OpeningTerms,
+    pub goal: u128,
+    pub ideal_sol: u128,
+    pub ideal_usdc: u128,
+    /// The SOL price the goal was set at.
+    pub s_hint: u128,
+    pub beta: u128,
+    pub seed_lock_sec: u64,
+    pub created_at_sec: u64,
+    pub approved_at_sec: u64,
+    pub expires_at_sec: u64,
+    pub open_not_before_sec: u64,
+    pub deadline_sec: u64,
+    pub escrow_sol: u128,
+    pub escrow_usdc: u128,
+    pub pledgers: u32,
+    /// Pledgers who have not taken their unused part since the opening.
+    pub unused_open: u32,
+    /// Lamports.
+    pub bond: u64,
+    pub reserve: u64,
+    pub open: OpenRecord,
+    pub pending: Vec<PoolPlan>,
+    // a new event's texts
+    pub question: String,
+    pub outcome_names: Vec<String>,
+    pub rule: String,
+    pub source: String,
+}
+
+pub const MAX_PENDING_POOLS: usize = MAX_POOLS_PER_MARKET;
+
+impl Proposal {
+    pub fn space(question: &str, outcomes: &[String], rule: &str, source: &str) -> usize {
+        8 + 8 + 1 + 1 + 1 + 1 + 32 + 24 + 1 + 1 + OpeningTerms::INIT_SPACE
+            + 16 * 5
+            + 8 * 6
+            + 16 * 2
+            + 4 * 2
+            + 8 * 2
+            + OpenRecord::INIT_SPACE
+            + 4 + MAX_PENDING_POOLS * PoolPlan::INIT_SPACE
+            + (4 + question.len())
+            + 4 + outcomes.iter().map(|o| 4 + o.len()).sum::<usize>()
+            + (4 + rule.len())
+            + (4 + source.len())
+    }
+
+    /// The events, ascending, without the padding.
+    pub fn events(&self) -> Vec<u64> {
+        self.event_ids.iter().copied().filter(|id| *id != 0).collect()
+    }
+
+    /// Escrow valued in USDC at the price the goal was set at.
+    pub fn pledged_value(&self) -> u128 {
+        let sol = multiverse_math::checked_mul_div(self.escrow_sol, self.s_hint, WAD, multiverse_math::Rounding::Down)
+            .unwrap_or(u128::MAX);
+        self.escrow_usdc.saturating_add(sol)
+    }
+
+    /// Pledged value below `floor_bps` of the goal.
+    pub fn under_floor(&self, floor_bps: u16) -> bool {
+        let floor = multiverse_math::checked_mul_div(self.goal, u128::from(floor_bps), 10_000, multiverse_math::Rounding::Down)
+            .unwrap_or(u128::MAX);
+        self.pledged_value() < floor
+    }
+}
+
+/// The canonical key of an event set: ids ascending, zero-padded.
+pub fn event_set_key(ids: &[u64]) -> [u64; 3] {
+    let mut sorted = ids.to_vec();
+    sorted.sort_unstable();
+    let mut key = [0u64; 3];
+    for (slot, id) in key.iter_mut().zip(sorted) {
+        *slot = id;
+    }
+    key
+}
+
+/// `sha256(lowercase_ascii(trim(question)))`: one live new-event proposal per question.
+pub fn question_hash(question: &str) -> [u8; 32] {
+    solana_sha256_hasher::hash(question.trim().to_ascii_lowercase().as_bytes()).to_bytes()
+}
+
+/// One account's pledge to one proposal.
+#[account]
+#[derive(InitSpace)]
+pub struct Pledge {
+    pub proposal_id: u64,
+    pub owner: Pubkey,
+    pub bump: u8,
+    pub sol: u128,
+    pub usdc: u128,
+    pub withdrawn_shares: u128,
+    pub unused_paid: bool,
+}
+
+/// The live proposal holding an event set (`["set", e0, e1, e2]`) or a question (`["question", sha256]`); 0 = none.
+#[account]
+#[derive(InitSpace)]
+pub struct ProposalIndex {
+    pub bump: u8,
+    pub proposal_id: u64,
+}
+
+/// The seed of an event set's index: the canonical key's ids as little-endian bytes.
+pub fn set_seed(ids: &[u64]) -> [u8; 24] {
+    let key = event_set_key(ids);
+    let mut out = [0u8; 24];
+    for (i, id) in key.iter().enumerate() {
+        out[i * 8..i * 8 + 8].copy_from_slice(&id.to_le_bytes());
+    }
+    out
+}
+
+impl MarketParams {
+    /// Lamports an opening of `world_count` worlds sets aside for the new accounts' rent.
+    pub fn reserve_for(&self, world_count: u8) -> u64 {
+        self.reserve_base
+            .saturating_add(self.reserve_per_world.saturating_mul(u64::from(world_count)))
+    }
 }

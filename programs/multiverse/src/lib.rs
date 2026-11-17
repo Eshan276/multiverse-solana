@@ -338,4 +338,77 @@ pub mod multiverse {
     pub fn accrue(ctx: Context<Accrue>) -> Result<()> {
         instructions::lending::accrue(ctx)
     }
+
+    // ---- proposals and pledges ----
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn propose_event<'info>(
+        ctx: Context<'info, ProposeEvent<'info>>,
+        question: String,
+        outcome_names: Vec<String>,
+        rule: String,
+        source: String,
+        deadline_sec: u64,
+        category: u8,
+        terms: OpeningTerms,
+    ) -> Result<()> {
+        instructions::catalog::propose_event(ctx, question, outcome_names, rule, source, deadline_sec, category, terms)
+    }
+
+    pub fn propose_market<'info>(ctx: Context<'info, ProposeMarket<'info>>, event_ids: Vec<u64>) -> Result<()> {
+        instructions::catalog::propose_market(ctx, event_ids)
+    }
+
+    pub fn cancel_proposal<'info>(ctx: Context<'info, ProposalEnd<'info>>) -> Result<()> {
+        instructions::catalog::cancel_proposal(ctx)
+    }
+
+    pub fn reject_proposal<'info>(ctx: Context<'info, ProposalEnd<'info>>, forfeit_bond: bool) -> Result<()> {
+        instructions::catalog::reject_proposal(ctx, forfeit_bond)
+    }
+
+    pub fn settle_proposal<'info>(ctx: Context<'info, ProposalEnd<'info>>) -> Result<()> {
+        instructions::catalog::settle_proposal(ctx)
+    }
+
+    pub fn approve_proposal<'info>(ctx: Context<'info, ApproveProposal<'info>>, terms: Option<OpeningTerms>) -> Result<()> {
+        instructions::catalog::approve_proposal(ctx, terms)
+    }
+
+    pub fn top_up_proposal(ctx: Context<TopUpProposal>, lamports: u64) -> Result<()> {
+        instructions::catalog::top_up_proposal(ctx, lamports)
+    }
+
+    pub fn pledge<'info>(ctx: Context<'info, PledgeIn<'info>>, asset: Asset, amount: u128) -> Result<()> {
+        instructions::catalog::pledge(ctx, asset, amount)
+    }
+
+    pub fn withdraw_pledge<'info>(ctx: Context<'info, PledgeOut<'info>>, sol: Option<u128>, usdc: Option<u128>) -> Result<()> {
+        instructions::catalog::withdraw_pledge(ctx, sol, usdc)
+    }
+
+    pub fn claim_unused(ctx: Context<PledgeOut>) -> Result<()> {
+        instructions::catalog::claim_unused(ctx)
+    }
+
+    pub fn seed_withdraw<'info>(
+        ctx: Context<'info, SeedWithdraw<'info>>,
+        shares: Option<u128>,
+        min_sol_out: Vec<u128>,
+        min_usdc_out: Vec<u128>,
+    ) -> Result<()> {
+        instructions::catalog::seed_withdraw(ctx, shares, min_sol_out, min_usdc_out)
+    }
+
+    pub fn open_market_proposal<'info>(ctx: Context<'info, OpenMarketProposal<'info>>) -> Result<()> {
+        instructions::catalog::open_market_proposal(ctx)
+    }
+
+    pub fn open_event_proposal<'info>(ctx: Context<'info, OpenEventProposal<'info>>) -> Result<()> {
+        instructions::catalog::open_event_proposal(ctx)
+    }
+
+    pub fn open_pools(ctx: Context<OpenPools>) -> Result<()> {
+        instructions::catalog::open_pools(ctx)
+    }
 }
