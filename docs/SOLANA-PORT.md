@@ -11,9 +11,9 @@ reach the chain. This file is the map between the two.
 | One contract account with `LookupMap`s | One Anchor program (`programs/multiverse`) with one PDA per record |
 | wNEAR (NEP-141, 24 decimals) | tSOL, an SPL mint (9 decimals) with a faucet (`programs/faucet`) |
 | USDC (NEP-141, 6 decimals) | tUSDC, an SPL mint (6 decimals) with the same faucet |
-| `ft_transfer_call` + `msg` action, refunds of the unused part | The instruction pulls exactly what it needs from the signer's token account (`transfer_checked`) |
+| `ft_transfer_call` + `msg` action, refunds of the unused part | `deposit` into `UserAccount.real`, the action on that balance, `withdraw` of the rest, in one transaction (the app's `translate.ts` composes them) |
 | `ft_transfer` payouts and `on_payout` re-credit | Synchronous `transfer_checked` from the program vault; it cannot fail half-way |
-| Internal real balances (deposits, dust, failed payouts) | `UserAccount.real`: dust below one raw unit and real collateral seized in liquidations; `withdraw` pays it out |
+| Internal real balances (deposits, dust, failed payouts) | `UserAccount.real`: every real token the account has in the program; `withdraw(asset, None)` pays it all out |
 | NEP-245 verse tokens `{scenario}:{asset}:{mask}` | Entries in a per-market `Ledger` PDA, moved with `transfer_verse` |
 | NEP-145 storage deposits | Rent, paid by whoever creates the account (`open_user`, a first ledger, a book) |
 | 1 yoctoNEAR on value-moving calls | Signer checks |
@@ -45,25 +45,23 @@ most 18 decimals, so `to_internal` is an exact multiplication and `to_raw` floor
 | `Loan` | `["loan", market, tier, owner]` | borrow shares and up to 20 collateral pieces |
 | `Deposit` | `["deposit", market, tier, owner]` | supply shares and principal in one tier |
 | `RootShare` | `["root", market, owner]` | Root LP shares |
-| `Proposal` | `["proposal", id]` | a proposal, its texts, its escrow and how it opened; holds the bond and reserve lamports |
-| `Pledge` | `["pledge", proposal, owner]` | one account's pledge and what it has taken back |
-| `SetIndex` | `["set", e0, e1, e2]` | the proposal and listed market of one set of events |
-| `QuestionIndex` | `["question", sha256(question)]` | keeps questions unique |
 
 ### Differences forced by the account model
 
 - **Order fills credit the maker later.** A taker cannot be asked to pass every maker's ledger, so a fill adds to the
-  order's `owed` and the maker collects it with `settle_orders` (the app adds that instruction to the maker's next
-  transaction in that market). Escrow and fill maths are unchanged.
+  order's `owed` and the maker collects it with `settle_orders`. The views count owed fills as held, and the app
+  settles them (`owed_orders`) at the start of the maker's next transaction in that market. Escrow and fill maths are unchanged.
 - **Halting.** `report_outcome`, `dispute` and `finalize` take the event's markets as remaining accounts and keep
   `Market.halted_events` in step, so trades never need the event accounts.
-- **Opening a proposed market** is a permissionless crank after the goal is met (`open_proposal`), since a market with
-  eight worlds needs more accounts than one pledge transaction carries.
-- **Big transactions.** Every market gets an address lookup table, so a trade across eight worlds fits in one
-  versioned transaction.
+- **Not ported: the proposal catalogue** (proposals, pledges, opening by goal). The owner creates events and markets.
+- **Big transactions.** A market can name an address lookup table (`set_lookup_table`); the app sends legacy
+  transactions and, when account setup and the action do not fit together, sends the setup first.
 
 ## Views
 
 `crates/multiverse-wasm` loads a snapshot (every program account, decoded with the program's own types) and answers
 the NEAR view methods with the same JSON, so the app's decode layer stays as it was. Quotes run the program's own
 swap and fill code on a copy of the state, so a quote equals execution as on NEAR.
+
+The app loads the engine in the browser (`ui/src/chain/solana/rpc.ts`): one `getProgramAccounts` per snapshot,
+dropped after each transaction.

@@ -33,6 +33,7 @@ function ctx(existing = true, views: Record<string, unknown> = {}): TranslateCtx
     programId: PROGRAM,
     view: async <T,>(method: string) => {
       if (method in views) return views[method] as T;
+      if (method === "owed_orders") return [] as T;
       if (method === "get_scenario") return { scenario_id: 1, root: 15, possible: 15, world_count: 4, pool_ids: [1, 2, 3, 4, 5, 6, 7] } as T;
       if (method === "get_pool") return { kind: "within", scenario_id: 1 } as T;
       throw new Error(`unexpected view ${method}`);
@@ -114,6 +115,14 @@ describe("NEAR-shaped transactions as Solana instructions", () => {
   it("mints from the faucet into the caller's token account", async () => {
     const { main } = await translate(call(USDC.toBase58(), "mint", { account_id: OWNER.toBase58(), amount: "5000000000" }), ctx());
     expect(names(main)).toEqual(["faucetMint"]);
+  });
+
+  it("settles what filled orders owe before acting in that market", async () => {
+    const tx = ftTransferCall(SOL.toBase58(), PROGRAM, 1_000_000_000n, { action: "split", scenario_id: 1, to_masks: [1, 2, 4, 8] });
+    const { setup, main } = await translate(tx, ctx(true, { owed_orders: [{ scenario_id: 1, mask: 2, sol: "0", usdc: "80" }] }));
+    expect(names(setup)).toEqual(["settleOrders"]);
+    expect(argsOf(setup, "settleOrders")).toEqual([OWNER, 1n, 2]);
+    expect(names(main)).toEqual(["deposit", "split"]);
   });
 
   it("reads collateral pieces", () => {

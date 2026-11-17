@@ -83,8 +83,22 @@ impl Snapshot {
         self.ledgers.get(&(market, *owner))
     }
 
+    /// What filled orders in book (market, mask) owe `owner` and `settle_orders` has not collected yet: (sol, usdc).
+    pub fn owed(&self, market: u64, mask: u8, owner: &Pubkey) -> (u128, u128) {
+        self.books.get(&(market, mask)).map_or((0, 0), |b| {
+            b.orders
+                .iter()
+                .filter(|o| o.maker == *owner)
+                .fold((0u128, 0u128), |(s, u), o| (s.saturating_add(o.owed_sol), u.saturating_add(o.owed_usdc)))
+        })
+    }
+
+    /// A verse balance as the account sees it: the ledger plus what its filled orders owe it there (NEAR credited
+    /// fills at once; here the account's next transaction in the market settles them first).
     pub fn verse_balance(&self, market: u64, owner: &Pubkey, asset: Asset, mask: u8) -> u128 {
-        self.ledger(market, owner).map_or(0, |l| l.balance(asset, mask))
+        let held = self.ledger(market, owner).map_or(0, |l| l.balance(asset, mask));
+        let (sol, usdc) = self.owed(market, mask, owner);
+        held.saturating_add(if asset == Asset::Sol { sol } else { usdc })
     }
 
     pub fn real_balance(&self, owner: &Pubkey, asset: Asset) -> u128 {

@@ -108,7 +108,18 @@ export async function translate(tx: Tx, ctx: TranslateCtx): Promise<Translated> 
   };
   const ensureUser = () => ensure(userPda(owner), () => mv.openUser(owner));
   const ensureAta = (asset: Asset, who: PublicKey = owner) => ensure(mv.ata(who, asset), () => mv.createAta(owner, who, asset));
-  const ensureLedger = (sid: number) => ensure(ledgerPda(sid, owner), () => mv.openLedger(BigInt(sid), owner));
+  /** Collects what filled orders owe the account in `sid` (the views count it as held already) before acting there. */
+  const settled = new Set<number>();
+  const settleFirst = async (sid: number) => {
+    if (settled.has(sid)) return;
+    settled.add(sid);
+    const owed = await ctx.view<{ mask: number }[]>("owed_orders", { account_id: owner.toBase58(), scenario_id: sid }).catch(() => []);
+    for (const o of owed) setup.push(await mv.settleOrders(owner, BigInt(sid), o.mask));
+  };
+  const ensureLedger = async (sid: number) => {
+    await ensure(ledgerPda(sid, owner), () => mv.openLedger(BigInt(sid), owner));
+    await settleFirst(sid);
+  };
   const ensureLoan = (sid: number, tier: Tier) => ensure(loanPda(sid, TIER_CODE[tier], owner), () => mv.openLoan(owner, BigInt(sid), tier));
   const ensureDeposit = (sid: number, tier: Tier) => ensure(depositPda(sid, TIER_CODE[tier], owner), () => mv.openDeposit(owner, BigInt(sid), tier));
   const ensureRootShare = (sid: number) => ensure(rootSharePda(sid, owner), () => mv.openRootShare(owner, BigInt(sid)));
@@ -192,12 +203,14 @@ export async function translate(tx: Tx, ctx: TranslateCtx): Promise<Translated> 
         const sid = num(a.scenario_id, "scenario_id");
         const asset = assetOf(a.asset);
         const toMask = num(a.to_mask, "to_mask");
+        await settleFirst(sid);
         main.push(await mv.merge(owner, BigInt(sid), asset, (a.from_masks as number[]) ?? [], toMask, big(a.amount, "amount")));
         if (toMask === (await scenario(sid)).root) payouts.add(asset);
         return;
       }
       case "redeem": {
         const asset = assetOf(a.asset);
+        await settleFirst(num(a.scenario_id, "scenario_id"));
         main.push(await mv.redeem(owner, big(a.scenario_id, "scenario_id"), asset, num(a.mask, "mask"), big(a.amount, "amount")));
         payouts.add(asset);
         return;

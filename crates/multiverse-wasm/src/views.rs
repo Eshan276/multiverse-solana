@@ -1476,21 +1476,49 @@ impl<'a> View<'a> {
         let acc = a.account("account_id")?;
         let skip = a.opt_u128("from_index")?.unwrap_or(0) as usize;
         let take = a.opt_u64("limit")?.map_or(usize::MAX, |l| l as usize);
-        let tokens: Vec<Value> = self
-            .snap
-            .ledgers
-            .iter()
-            .filter(|((_, o), _)| *o == acc)
-            .flat_map(|((m, _), l)| {
-                let mut e: Vec<&VerseEntry> = l.entries.iter().filter(|e| e.amount > 0).collect();
-                e.sort_by_key(|e| (e.asset.index(), e.mask));
-                e.into_iter().map(move |e| VerseKey::new(*m, e.asset, e.mask).token_id())
-            })
+        // what the ledgers hold, and what filled orders owe but have not settled
+        let mut held: std::collections::BTreeSet<(u64, usize, u8)> = std::collections::BTreeSet::new();
+        for ((m, o), l) in &self.snap.ledgers {
+            if *o == acc {
+                held.extend(l.entries.iter().filter(|e| e.amount > 0).map(|e| (*m, e.asset.index(), e.mask)));
+            }
+        }
+        for &(m, mask) in self.snap.books.keys() {
+            let (sol, usdc) = self.snap.owed(m, mask, &acc);
+            if sol > 0 {
+                held.insert((m, Asset::Sol.index(), mask));
+            }
+            if usdc > 0 {
+                held.insert((m, Asset::Usdc.index(), mask));
+            }
+        }
+        let tokens: Vec<Value> = held
+            .into_iter()
             .skip(skip)
             .take(take)
-            .map(|id| json!({ "token_id": id, "owner_id": null, "base_metadata_id": id }))
+            .map(|(m, asset, mask)| {
+                let id = VerseKey::new(m, if asset == 0 { Asset::Sol } else { Asset::Usdc }, mask).token_id();
+                json!({ "token_id": id, "owner_id": null, "base_metadata_id": id })
+            })
             .collect();
         Ok(Value::Array(tokens))
+    }
+
+    /// The books where filled orders owe the account something (`settle_orders` collects it), in one market or all.
+    pub fn owed_orders(&self, a: &Args) -> Out {
+        let acc = a.account("account_id")?;
+        let only = a.opt_u64("scenario_id")?;
+        let rows: Vec<Value> = self
+            .snap
+            .books
+            .keys()
+            .filter(|(m, _)| only.is_none_or(|o| o == *m))
+            .filter_map(|&(m, mask)| {
+                let (sol, usdc) = self.snap.owed(m, mask, &acc);
+                (sol > 0 || usdc > 0).then(|| json!({ "scenario_id": m, "mask": mask, "sol": s(sol), "usdc": s(usdc) }))
+            })
+            .collect();
+        Ok(Value::Array(rows))
     }
 
     /// The user record stands in for NEP-145 registration. Rent is paid per account on Solana, so a registered
@@ -1589,6 +1617,7 @@ pub fn call(snap: &Snapshot, method: &str, args: &Map<String, Value>) -> Out {
         "real_balance_of" => v.real_balance_of(&a),
         "mt_batch_balance_of" => v.mt_batch_balance_of(&a),
         "mt_tokens_for_owner" => v.mt_tokens_for_owner(&a),
+        "owed_orders" => v.owed_orders(&a),
         "storage_balance_of" => v.storage_balance_of(&a),
         "storage_balance_bounds" => Ok(json!({ "min": "0", "max": null })),
         "get_scenario" => v.get_scenario(&a),

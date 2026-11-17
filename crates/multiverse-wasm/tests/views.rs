@@ -7,6 +7,7 @@ mod common;
 
 use anchor_lang::prelude::Pubkey;
 use common::*;
+use multiverse::logic::router::PlanFill;
 use multiverse::state::*;
 use multiverse_wasm::Engine;
 use serde_json::{json, Value};
@@ -313,6 +314,32 @@ fn balances_orders_and_lending() {
     );
     let ak = w.admin.kp.insecure_clone();
     w.env.ok(&[open, post], &[&ak]);
+    let book: Book = w.env.get(&book_pda(w.market, 0x2));
+    let ask_id = book.orders[0].id;
+    // Carol buys half of it with USDC-if-world-1 through the router; the admin has not settled yet.
+    w.env.open_ledger(&carol, w.market);
+    let dep = w.env.deposit_ix(&carol, Asset::Usdc, 80_000_000);
+    let buy = ix(
+        multiverse::accounts::RouterAction {
+            config: config_pda(),
+            market: market_pda(w.market),
+            user: user_pda(&carol.pk()),
+            ledger: ledger_pda(w.market, &carol.pk()),
+            loan: None,
+            owner: carol.pk(),
+        },
+        multiverse::instruction::ConditionalTrade {
+            buy: true,
+            amount: 80 * USDC,
+            mask: 0x2,
+            plans: vec![vec![], vec![PlanFill { order_id: ask_id, amount: SOL / 2 }], vec![], vec![]],
+            min_out: vec![0, SOL / 2, 0, 0],
+            to_lending: false,
+            borrow: 0,
+        },
+    );
+    let buy = with_remaining(buy, &[book_pda(w.market, 0x2)]);
+    w.env.ok(&[dep, buy], &[&ck]);
 
     w.users.push(carol.pk());
     w.users.push(bob.pk());
@@ -359,6 +386,15 @@ fn balances_orders_and_lending() {
     assert_eq!(big(&q["debt"]), 300 * USDC);
     assert_eq!(q["pieces"][0]["piece"], "sol");
     assert_eq!(view(&e, "get_event", json!({ "event_id": 1 }))["market_ids"], json!([w.market]));
+
+    // The fill owes the admin 80 USDC-if-world-1: the balances count it and owed_orders names the book to settle.
+    let owed = view(&e, "owed_orders", json!({ "account_id": admin_id, "scenario_id": w.market }));
+    assert_eq!(owed, json!([{ "scenario_id": w.market, "mask": 2, "sol": "0", "usdc": (80 * USDC).to_string() }]));
+    let held = w.env.ledger(w.market, &w.admin.pk()).balance(Asset::Usdc, 0x2);
+    let token = format!("{}:usdc:2", w.market);
+    let bal = view(&e, "mt_batch_balance_of", json!({ "account_id": admin_id, "token_ids": [token] }));
+    assert_eq!(big(&bal[0]), held + 80 * USDC);
+    assert_eq!(view(&e, "owed_orders", json!({ "account_id": carol_id })), json!([]));
 
     let pc = view(&e, "price_check", json!({ "scenario_id": w.market }));
     assert_eq!(pc["borrow_block"], Value::Null);
