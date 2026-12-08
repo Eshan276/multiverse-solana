@@ -22,7 +22,10 @@ import type { AppConfig } from '../chain/domain'
 // and the worked example, the open markets in the table and on the dome, the tiers and the dispute window in the
 // answers. Until the chain answers, the words stay and the numbers wait.
 
-const SOL = 1000 // the worked example's holding: a what-if, not anyone's wallet
+// The worked example's holding: a what-if, not anyone's wallet. Kept small enough for the seeded pools: the thinnest
+// (Delayed & holds, 800 SOL deep) pays only ~45% of its price for 1,000 SOL, less than the 60% SOL keeps after the
+// drop, so hedging there would show nothing kept. 100 SOL sells for ~88%.
+const SOL = 100
 const NEAR_WAD = BigInt(SOL) * 10n ** 18n
 const DROP = 0.4 // the SOL drop the example tests the loan against
 

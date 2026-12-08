@@ -509,7 +509,7 @@ export function Hero({ worlds: story4 }: { worlds: HeroStory }) {
           })}
         </ul>
         {/* between the labels on each side: what you're looking at (left), and what decides it (right) */}
-        <p className="story__caption story__caption--lead">Your 1,000 SOL exists in four futures at once.</p>
+        <p className="story__caption story__caption--lead">Your 100 SOL exists in four futures at once.</p>
         <p className="story__caption story__caption--body">Two questions decide which one becomes real: does Alpenglow ship on mainnet, and does the Fed cut. Keep scrolling to open them.</p>
 
         {/* orange shows through the creases between the worlds, and fills the screen as they pull apart */}
