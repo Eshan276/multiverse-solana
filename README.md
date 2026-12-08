@@ -4,6 +4,9 @@ Hold SOL in the futures you like and dollars in the futures you fear, and borrow
 once. A market combines one to three real events; every way they can turn out is a **world**. You split SOL or USDC
 into one copy per world, trade each world on its own pool or order book, and lenders count only your **worst world**.
 
+**Live on devnet:** https://origami-verse-solana.vercel.app (connect Phantom or Solflare on devnet, then press
+**Get test tokens** in the wallet menu).
+
 This repository is the Solana port of the NEAR version (`multiverse-near`). The protocol, the maths and the screens
 are the same; [docs/SOLANA-PORT.md](docs/SOLANA-PORT.md) maps one onto the other. It runs on a local validator or
 devnet with test tokens. It is not audited and nothing in it is real money.

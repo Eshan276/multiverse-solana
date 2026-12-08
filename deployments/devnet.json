@@ -1,0 +1,17 @@
+{
+  "network": "devnet",
+  "rpcUrl": "https://api.devnet.solana.com",
+  "programId": "CQuFBtK9oT3B5pRPzwCxfZtApmXrQmCbADKZ9CBgeFYQ",
+  "faucetProgramId": "BX1EA7asuKwxMVHCjuMN67Hc6q52dSD5yQpzioh7jMEF",
+  "owner": "Exy14fYLBVGjdxHSzh79UPjG8BTHhBBn6m3gMPspKJL3",
+  "solMint": "579Z2YagYGa48qwnpe5SC49kykgejgUjG44C72FaNzNW",
+  "usdcMint": "2YrZHwtp9deRf7fURC9c7EqMQ4ZXXvjrJT42oUwLhKn5",
+  "personas": {
+    "reporter": "5KM5aVHKqu2tq9eGD56HaDVbXZ11MP5UwiXeBshgqE6u",
+    "alice": "Cp8vMPQy8T3miR9kdshf9TwLxUmvkxHYrixPhNz97zFs",
+    "bob": "GFeTS9zGoVXt9rTVtJJB5ScyqwQ5yS47c2K7mQKvFBBB",
+    "ravi": "5FBUJt6ZuPocARSxbBzDEvHHG6mj8grFuWtXuFgy45PR",
+    "carl": "23edk7JosCyQJ6P19wnd1S2NpiG8hdqj4rVAQVfLYXUt"
+  },
+  "deployedAt": "2026-12-08T19:43:05.936Z"
+}
