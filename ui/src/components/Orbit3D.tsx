@@ -26,7 +26,7 @@ export type Item =
   | { kind: 'odds'; name: string; chance?: number; move?: number }
 
 // a logo bar: ours, SOL, the chains SOL Intents takes deposits from, and the stablecoins
-const MARKS = ['/logo.svg', '/logos/near.svg', '/logos/btc.svg', '/logos/eth.svg', '/logos/sol.svg', '/logos/usdc.svg', '/logos/usdt.svg']
+const MARKS = ['/logo.svg', '/logos/btc.svg', '/logos/eth.svg', '/logos/sol.svg', '/logos/usdc.svg', '/logos/usdt.svg']
 export const PROJECT_BAR: Item[] = [...MARKS, ...MARKS].map((src) => ({ kind: 'mark', src })) // twice per repeat, so the band stays dense
 // ---------- drawing a ring's bar onto a canvas ----------
 export const loadImage = (src: string) =>

@@ -95,7 +95,7 @@ export default function Resolve({ id }: { id?: string }) {
             <h2 className="obx__boxtitle">How an event is decided</h2>
             <ol className="steps steps--col">
               <li><span className="steps__n">1</span><b>A result is proposed</b><p>From the data source in the rule: the reporter for most questions, OutLayer reading FRED in a secure enclave for the Fed.</p></li>
-              <li><span className="steps__n">2</span><b>Dispute window</b><p>{cfg ? windowWords(cfg.disputeWindowSec) : 'A few minutes'} on testnet. The owner can cancel a wrong answer; trading in that market pauses meanwhile.</p></li>
+              <li><span className="steps__n">2</span><b>Dispute window</b><p>{cfg ? windowWords(cfg.disputeWindowSec) : 'A few minutes'} on devnet. The owner can cancel a wrong answer; trading in that market pauses meanwhile.</p></li>
               <li><span className="steps__n">3</span><b>Anyone finalizes</b><p>The worlds the answer rules out close. A healthy loan can only get safer.</p></li>
               <li><span className="steps__n">4</span><b>Close and redeem</b><p>One transaction repays your loan and pays out the world that happened, 1:1.</p></li>
             </ol>

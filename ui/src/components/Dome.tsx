@@ -12,13 +12,13 @@ const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matche
 // ---------- what's printed on the rings ----------
 // what the testnet contract actually does: it takes only SOL and USDC (no other chains or tokens)
 const PROTOCOL: Item[] = [
-  { kind: 'brand', src: '/logos/near.svg', text: 'SOL' },
-  { kind: 'text', text: 'One token per world (NEP-245)' },
+  { kind: 'brand', src: '/logos/sol.svg', text: 'SOL' },
+  { kind: 'text', text: 'One balance per world' },
   { kind: 'brand', src: '/logos/usdc.svg', text: 'USDC' },
   { kind: 'text', text: 'Health measured in your worst world' },
   { kind: 'text', text: 'Up to eight worlds per market' },
-  { kind: 'text', text: 'Fed decision settled from FRED by OutLayer' },
-  { kind: 'brand', src: '/logos/near.svg', text: 'SOL' },
+  { kind: 'text', text: 'Fed decision settled from FRED' },
+  { kind: 'brand', src: '/logos/sol.svg', text: 'SOL' },
   { kind: 'text', text: 'Three lending tiers: Safe, Normal, Bold' },
   { kind: 'text', text: 'Anyone can propose a market' },
   { kind: 'brand', src: '/logos/usdc.svg', text: 'USDC' },

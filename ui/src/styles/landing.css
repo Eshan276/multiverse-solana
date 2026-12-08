@@ -102,7 +102,7 @@
 .landing-faq__side { position: sticky; top: 112px; }
 .landing-faq__side h2 { margin: 0; }
 .landing-faq__note { margin-top: 16px; max-width: 34ch; }
-.landing-faq__note a { color: var(--u-ink); text-decoration: underline; text-underline-offset: 3px; }
+.landing-faq__note a { color: var(--u-ink); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .landing-faq .faq { margin-top: 0; }
 @media (max-width: 860px) {
   .landing-faq { grid-template-columns: 1fr; gap: 24px; }

@@ -70,7 +70,7 @@ function faq(cfg: AppConfig | undefined): { q: string; a: ReactNode }[] {
     },
     {
       q: 'Who decides what happened?',
-      a: `Every question names a public source: FRED for the Fed, exchange closes for SOL’s price, Agave releases for Alpenglow. The reporter proposes the answer with its evidence, or OutLayer reads it inside a secure enclave; the October Fed meeting was settled from FRED that way. For ${w} the owner can dispute it and the market pauses; after that anyone can finalize it.`,
+      a: `Every question names a public source: FRED for the Fed, exchange closes for SOL’s price, Agave releases for Alpenglow. The reporter proposes the answer with its evidence; for the Fed, a resolver bot reads FRED and reports it. For ${w} the owner can dispute it and the market pauses; after that anyone can finalize it.`,
     },
     {
       q: 'Who creates markets?',
@@ -235,7 +235,7 @@ export default function Landing() {
       <section className="landing-faq">
         <div className="landing-faq__side">
           <h2>Questions</h2>
-          <p className="landing-faq__note">Built on Solana devnet from Paradigm’s <a href={links.paper} target="_blank" rel="noreferrer">Multiverse Finance</a> paper. The contract is live at <a href={accountUrl(chain.contractId)} target="_blank" rel="noreferrer">{chain.contractId}</a>. The full mechanics, with real testnet transactions, are in <Link href="/docs/">How it works</Link>.</p>
+          <p className="landing-faq__note">Built on Solana devnet from Paradigm’s <a href={links.paper} target="_blank" rel="noreferrer">Multiverse Finance</a> paper. The contract is live at <a href={accountUrl(chain.contractId)} target="_blank" rel="noreferrer">{chain.contractId}</a>. The full mechanics are in <Link href="/docs/">How it works</Link>.</p>
         </div>
         <Faq items={faq(cfg)} />
       </section>

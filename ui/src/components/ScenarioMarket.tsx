@@ -290,7 +290,7 @@ function Resolution({ m, now, windowSec, position }: { m: ChainMarket; now: numb
   return (
     <>
       <p className="tr__means">
-        The reporter, or OutLayer reading public data inside a secure enclave, proposes each answer with its evidence.
+        The reporter proposes each answer with its evidence from public data.
         {windowSec ? ` For ${durationText(windowSec)}` : ' For a short window'} the owner can dispute it and this market’s trading pauses; after that anyone can finalize it.
         An answer only removes worlds, so a healthy loan can only get safer.
       </p>

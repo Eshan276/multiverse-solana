@@ -27,7 +27,7 @@ export type RingWorld = { name: string; chance?: number }
 function itemsFor(w: RingWorld | undefined): Item[] {
   if (!w) return []
   const odds: Item = { kind: 'odds', name: w.name, chance: w.chance }
-  return [{ kind: 'mark', src: '/logo.svg' }, odds, { kind: 'mark', src: '/logos/near.svg' }, odds, { kind: 'mark', src: '/logos/usdc.svg' }]
+  return [{ kind: 'mark', src: '/logo.svg' }, odds, { kind: 'mark', src: '/logos/sol.svg' }, odds, { kind: 'mark', src: '/logos/usdc.svg' }]
 }
 
 const q = (x: number, y: number, z: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z))

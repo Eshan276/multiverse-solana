@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { CollateralBars, type BarWorld } from '../components/CollateralBars'
 import { Button } from '../components/ui'
-import { chain, links } from '../config'
+import { chain } from '../config'
 import { docsSections, DOCS_LEDE, DOCS_TITLE, accountsOf, type Block, type LiveWidget } from '../docs/content'
 import { Inline } from '../docs/Inline'
 import { positionOf, toNum, useMarket, type ChainMarket, type Position } from '../chain/adapter'
@@ -238,7 +238,7 @@ export default function Docs() {
       <header className="docs__head">
         <h1 className="page__title">{DOCS_TITLE}</h1>
         <p className="docs__lede">{DOCS_LEDE}</p>
-        <p className="docs__alt">Also as <a href="/docs.md">plain Markdown</a> for agents, and the <a href={links.whitepaper} target="_blank" rel="noreferrer">whitepaper</a>.</p>
+        <p className="docs__alt">Also as <a href="/docs.md">plain Markdown</a> for agents.</p>
       </header>
 
       <details className="docs__mtoc">

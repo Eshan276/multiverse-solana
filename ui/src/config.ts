@@ -13,16 +13,13 @@ export const site = {
 }
 
 export const links = {
-  github: 'https://github.com/skyyycodes/multiverse-near',
-  learn: 'https://github.com/skyyycodes/multiverse-near/blob/main/docs/LEARN.md',
-  roadmap: 'https://github.com/skyyycodes/multiverse-near/blob/main/docs/ROADMAP.md',
+  github: 'https://github.com/Eshan276/multiverse-solana',
   paper: BRAND.credit.url,
   /** The whitepaper, opened in a new tab from the header's How it works menu and the footer. One constant: a hosted
    *  copy (a Drive link) can replace the file in public/ here. /ifverse-whitepaper.pdf serves the same file, so links
    *  shared under the earlier working name still open it. */
   whitepaper: '/origami-verse-whitepaper.pdf',
-  near: 'https://near.org',
-  nearDocs: 'https://docs.near.org',
+  solana: 'https://solana.com',
 }
 
 /** One entry of a header dropdown; `external` opens in a new tab (a file such as the whitepaper). */
@@ -43,7 +40,6 @@ export const nav: NavItem[] = [
     label: 'How it works',
     menu: [
       { href: '/docs/', label: 'Docs', note: 'The complete guide, in plain words' },
-      { href: links.whitepaper, label: 'Whitepaper', note: 'The design in depth (PDF)', external: true },
     ],
   },
 ]

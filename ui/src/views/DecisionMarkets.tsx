@@ -32,7 +32,7 @@ export default function DecisionMarkets() {
         <aside className="mk__side">
           <section className="tr__panel">
             <h2 className="obx__boxtitle">What runs today</h2>
-            <p className="tr__means">Anyone can propose a market and fund it with pledges. That is live on testnet now.</p>
+            <p className="tr__means">Anyone can propose a market and fund it with pledges. That is live on devnet now.</p>
             <div className="gv__stack">
               <Link href="/proposals/" className="mk__btn mk__btn--buy">See the proposals</Link>
               <Link href="/propose/" className="mk__btn">Propose a market</Link>

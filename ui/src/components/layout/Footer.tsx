@@ -14,12 +14,9 @@ export function Footer() {
       <nav className="footer__links">
         {footerLinks.map((l) => <Link key={l.to} href={l.to}>{l.label}</Link>)}
         <a href={links.github} target="_blank" rel="noreferrer">GitHub</a>
-        <a href={links.learn} target="_blank" rel="noreferrer">Guide from zero</a>
-        <a href={links.roadmap} target="_blank" rel="noreferrer">Roadmap</a>
-        <a href={links.whitepaper} target="_blank" rel="noreferrer">Whitepaper</a>
         <a href={links.paper} target="_blank" rel="noreferrer">The paper</a>
         <a href={accountUrl(chain.contractId)} target="_blank" rel="noreferrer" title={chain.contractId}>Contract</a>
-        <a href={links.near} target="_blank" rel="noreferrer">SOL</a>
+        <a href={links.solana} target="_blank" rel="noreferrer">Solana</a>
       </nav>
     </footer>
   )
